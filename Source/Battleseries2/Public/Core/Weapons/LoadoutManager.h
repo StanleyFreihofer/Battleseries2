@@ -265,18 +265,7 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		void HandleHoming(FTransform TraceTransform);
 	
 		FTimerDelegate MakeLockOnTimerDelegate(int32 WeaponIndex, bool bAcquired);
-		UFUNCTION(BlueprintCallable)
-		void DemoteLockOnStatus();
-		UFUNCTION(BlueprintCallable)
-		void PromoteLockOnStatus(FHitResult& LockOnHit);
-		UFUNCTION(BlueprintCallable)
-		void StartLockingOn();
-		UFUNCTION(BlueprintCallable)
-		void LockOn();
-		UFUNCTION(BlueprintCallable)
-		void StartCancelLockOn();
-		UFUNCTION(BlueprintCallable)
-		void CancelLockOn();
+
 		UFUNCTION(BlueprintCallable) 
 		void HandleStartFire();
 		UFUNCTION(BlueprintCallable)

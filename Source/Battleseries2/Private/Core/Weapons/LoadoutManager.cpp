@@ -361,16 +361,6 @@ void ULoadoutManager::UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<UStaticMes
 	GadgetMeshComp->SetStaticMesh(GadgetMesh.Get());
 }
 
-void ULoadoutManager::UpdateGadgetVisibility(int32 GadgetIndex, bool Hide)
-{
-	Loadout.Gadgets[GadgetIndex].HeldMesh_FP->SetHiddenInGame(Hide);
-}
-
-void ULoadoutManager::UpdateGadgetCollision(ECollisionChannel CollisionChannel, ECollisionResponse CollisionResponse, int32 GadgetIndex)
-{
-	Loadout.Gadgets[GadgetIndex].HeldMesh_FP.Get()->SetCollisionResponseToChannel(CollisionChannel, CollisionResponse);
-}
-
 void ULoadoutManager::UpdateWeaponData(int32 WeaponIndex, FName WeaponID, FInfantryWeaponState WeaponState)
 {
 	Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex].WeaponID = WeaponID;
@@ -450,6 +440,10 @@ void ULoadoutManager::UpdateAttachment(FWeaponAttachmentState& RuntimeSlotState,
 	RuntimeSlotState.BaseAttachmentState.AttachmentID = AttachmentID;
 }
 
+#pragma region Collision&Visibility
+
+#pragma region Collision
+
 void ULoadoutManager::UpdateWeaponCollision(ECollisionChannel CollisionChannel, ECollisionResponse CollisionResponse, int32 WeaponIndex)
 {
 	Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponMesh->SetCollisionResponseToChannel(CollisionChannel, CollisionResponse);
@@ -478,6 +472,15 @@ void ULoadoutManager::UpdateAttachmentCollision(ECollisionChannel CollisionChann
 		}
 	}
 }
+
+void ULoadoutManager::UpdateGadgetCollision(ECollisionChannel CollisionChannel, ECollisionResponse CollisionResponse, int32 GadgetIndex)
+{
+	Loadout.Gadgets[GadgetIndex].HeldMesh_FP.Get()->SetCollisionResponseToChannel(CollisionChannel, CollisionResponse);
+}
+
+#pragma endregion 
+
+#pragma region Visibility
 
 void ULoadoutManager::UpdateWeaponVisibility(FInfantryWeaponState& InfantryWeaponState, bool Hide)
 {
@@ -523,6 +526,15 @@ void ULoadoutManager::UpdateWeaponLoadoutVisibility(bool Hide)
 		UpdateWeaponVisibility(WeaponStates[i], Hide);
 	}
 }
+
+void ULoadoutManager::UpdateGadgetVisibility(int32 GadgetIndex, bool Hide)
+{
+	Loadout.Gadgets[GadgetIndex].HeldMesh_FP->SetHiddenInGame(Hide);
+}
+
+#pragma endregion
+
+#pragma endregion
 
 void ULoadoutManager::ApplyWeaponStateModifiers(const TMap<EWeaponStateType, FWeaponStatModifierData>& Modifiers)
 {
@@ -687,6 +699,7 @@ void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 		case EHomingCapability::RequireLockOn:
 		case EHomingCapability::CanLockOn:
 		{
+			//HandleLockOn
 			FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
 			UAudioComponent* WAC = Loadout.WeaponSystem.WeaponAudioComponent.Get();
 			const bool bUpdateHUD = GetOwnerCharacter()->IsLocalHuman();
@@ -730,85 +743,6 @@ FTimerDelegate ULoadoutManager::MakeLockOnTimerDelegate(int32 WeaponIndex, bool 
 			UBS2FunctionLibrary::CancelLockOn(this, Weapon, bHUD, Capability, WAC);
 		}
 	});
-}
-
-void ULoadoutManager::DemoteLockOnStatus()
-{
-	switch (GetCurrentWeaponBaseState()->LockOnState.CurrentLockStatus)
-	{
-		case ELockOnState::IsLockingOn:
-		case ELockOnState::IsLockedOn:
-			StartCancelLockOn();
-			break;
-	}
-}
-
-void ULoadoutManager::PromoteLockOnStatus(FHitResult& LockOnHit)
-{
-	const FWeaponHomingData& StaticHomingData = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality;
-	//FHitResult& OutHit = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData;
-	FLockOnState& LockOnState = GetCurrentWeaponBaseState()->LockOnState;
-	bool isLocalHuman = GetOwnerCharacter()->IsLocalHuman();
-	
-	//bool canLockOn = UBS2FunctionLibrary::GetCanLockOn_Final(StaticHomingData, OutHit);
-	
-	//anything from here on can be seen as a "promotion" of lock status 
-	switch (LockOnState.CurrentLockStatus)
-	{
-		case ELockOnState::NotLockingOn:
-			StartLockingOn();
-			break;
-		case ELockOnState::IsLockingOn:
-		case ELockOnState::IsLockedOn:
-			if (isLocalHuman)
-			{
-				UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateLockOnIndicatorPosition(LockOnHit.GetActor()->GetRootComponent()->GetSocketLocation(FName("LockOn")));
-			}
-			break;
-		case ELockOnState::IsLosingLock:
-			//DO SOMETHING HERE!!!!!!!!!!!!!!!!!!!!!!!
-			break;
-	}
-}
-
-void ULoadoutManager::StartLockingOn()
-{
-	FHitResult& OutHit = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData;
-	const FWeaponHomingData& StaticHomingData = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality;
-	FLockOnState& LockOnState = GetCurrentWeaponBaseState()->LockOnState;
-	bool isLocalHuman = GetOwnerCharacter()->IsLocalHuman();
-	
-	FTimerDelegate LockOnDelegate;
-	LockOnDelegate.BindUFunction(this, FName("LockOn"));
-	UBS2FunctionLibrary::StartLockingOn(this, LockOnDelegate, StaticHomingData.AcquireTime, OutHit.GetActor(), LockOnState, isLocalHuman, StaticHomingData.IndicatorReticle);
-	Loadout.WeaponSystem.WeaponAudioComponent->Activate();
-	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_LockingOn"));
-}
-
-void ULoadoutManager::LockOn()
-{
-	const FWeaponHomingData& StaticHomingData = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality;
-	bool isLocalHuman = GetOwnerCharacter()->IsLocalHuman();
-	UBS2FunctionLibrary::LockOn(this, *GetCurrentWeaponBaseState(), isLocalHuman, StaticHomingData.HomingCapability);
-	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_LockOn"));
-}
-
-void ULoadoutManager::StartCancelLockOn()
-{
-	float ElapsedTime = 1.0f;
-	FLockOnState& LockOnState = GetCurrentWeaponBaseState()->LockOnState;
-	
-	FTimerDelegate LockOnDelegate;
-	LockOnDelegate.BindUFunction(this, FName("CancelLockOn"));
-	
-	UBS2FunctionLibrary::StartCancelLockOn(this, LockOnDelegate, LockOnState, ElapsedTime, GetOwnerCharacter()->IsLocalHuman());
-}
-
-void ULoadoutManager::CancelLockOn()
-{
-	const FWeaponHomingData& StaticHomingData = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality;
-	
-	UBS2FunctionLibrary::CancelLockOn(this, *GetCurrentWeaponBaseState(), GetOwnerCharacter()->IsLocalHuman(), StaticHomingData.HomingCapability);
 }
 
 #pragma endregion
