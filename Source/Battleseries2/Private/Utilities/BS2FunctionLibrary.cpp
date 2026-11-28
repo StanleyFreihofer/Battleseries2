@@ -375,22 +375,11 @@ int32 UBS2FunctionLibrary::UpdateCurrentAmmoInMag(FWeaponState& CurrentWeapon, i
 {
 	//can be used for firing or resupplying logic
 	return CurrentWeapon.UpdateCurrentAmmoinMag(AmmoDelta, MagSize);
-	/**
-	CurrentWeapon.CurrentAmmoinMag = FMath::Clamp(CurrentWeapon.CurrentAmmoinMag + AmmoDelta, 0, MagSize);
-	if (CurrentWeapon.CurrentAmmoinMag == 0)
-	{
-		CurrentWeapon.canFire = false;
-	}
-	UE_LOG(LogTemp, Warning, TEXT("[BS2FunctionLibrary::UpdateCurrentAmmoInMag] CAM = %d"), CurrentWeapon.CurrentAmmoinMag);
-	return CurrentWeapon.CurrentAmmoinMag;
-	**/
 }
 
 int32 UBS2FunctionLibrary::UpdateCurrentReserveAmmo(FWeaponState& CurrentWeapon, int32 CRADelta, int32 MRA)
 {
 	return CurrentWeapon.UpdateCurrentReserveAmmo(CRADelta, MRA);
-	//CurrentWeapon.CurrentReserveAmmo = FMath::Clamp(CurrentWeapon.CurrentReserveAmmo + CRADelta, 0, MRA);
-	//return CurrentWeapon.CurrentReserveAmmo;
 }
 
 bool UBS2FunctionLibrary::GetIfWeaponShouldBeAbleToFire(FWeaponState& WeaponState)
@@ -398,13 +387,6 @@ bool UBS2FunctionLibrary::GetIfWeaponShouldBeAbleToFire(FWeaponState& WeaponStat
 	//doesnt update can fire and doesnt check canFire
 	//can be used to update canFire
 	return WeaponState.CanWeaponFire();
-	/**
-	if (WeaponState.CurrentAmmoinMag <= 0 || !WeaponState.isEquipped || WeaponState.isReloading)
-	{
-		return false;
-	}
-	return true;
-	**/
 }
 
 void UBS2FunctionLibrary::HandleIfWeaponCanFire(FWeaponState& CurrentWeapon)
@@ -468,14 +450,9 @@ int32 UBS2FunctionLibrary::GetMaxMagSize(bool canRoundbeChambered, int32 BaseMag
 bool UBS2FunctionLibrary::GetIfWeaponCanReload(FWeaponState Weapon, bool canRoundbeChambered, int32 BaseMagSize)
 {
 	return Weapon.CanWeaponReload(canRoundbeChambered, BaseMagSize);
-	/**
-	if (Weapon.CurrentReserveAmmo > 0 && Weapon.CurrentAmmoinMag < GetMaxMagSize(canRoundbeChambered, BaseMagSize) && !Weapon.isReloading)
-	{
-		return true;
-	}
-	return false;
-	**/
 }
+
+#pragma region LockOn
 
 void UBS2FunctionLibrary::StartLockingOn(UObject* WorldContextObject, FTimerDelegate& LockOnDelegate, float AcquireTime, AActor* HitActor, FLockOnState& LockOnState, bool UpdateHUD, TSubclassOf<UUserWidget> IndicatorReticle)
 {
@@ -551,7 +528,6 @@ void UBS2FunctionLibrary::CancelLockOn(UObject* WorldContextObject, FWeaponState
 
 void UBS2FunctionLibrary::PromoteLockOnStatus(UObject* WorldContextObject, FWeaponState& WeaponState, const FWeaponHomingData& HomingData, const FHitResult& LockOnHit, UAudioComponent* WAC, bool UpdateHUD, FTimerDelegate OnLockAcquired)
 {
-	//anything from here on can be seen as a "promotion" of lock status
 	switch (WeaponState.LockOnState.CurrentLockStatus)
 	{
 		case ELockOnState::NotLockingOn:
@@ -575,7 +551,6 @@ void UBS2FunctionLibrary::PromoteLockOnStatus(UObject* WorldContextObject, FWeap
 void UBS2FunctionLibrary::DemoteLockOnStatus(UObject* WorldContextObject, FLockOnState& LockOnState, UAudioComponent* WAC, bool UpdateHUD, FTimerDelegate OnLockLost)
 {
 	//null actor or an actor that cant be locked on to
-	//anything from here on can be seen as a "demotion" of lock status
 	switch (LockOnState.CurrentLockStatus)
 	{
 		case ELockOnState::IsLockingOn:
@@ -626,6 +601,8 @@ bool UBS2FunctionLibrary::GetCanLockOn_Final(const FWeaponHomingData& HomingData
 	bool inRange = GetIfLockOnInRange(HomingData, HitResult.Distance);
 	return inRange && canLockOn;
 }
+
+#pragma endregion
 
 void UBS2FunctionLibrary::UpdateManuallyGuidedMunition(FHitResult HitResult, TWeakObjectPtr<AProjectile_Base> Projectile)
 {

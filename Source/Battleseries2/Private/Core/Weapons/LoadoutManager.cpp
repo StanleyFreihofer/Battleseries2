@@ -687,19 +687,49 @@ void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 		case EHomingCapability::RequireLockOn:
 		case EHomingCapability::CanLockOn:
 		{
-			//HandleLockOn
-			FHitResult LockOnHitResult;
-			if (UBS2FunctionLibrary::GetLockOnTrace(OutHits, LockOnHitResult, StaticHomingData) && CombatState.isAiming)
+			FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
+			UAudioComponent* WAC = Loadout.WeaponSystem.WeaponAudioComponent.Get();
+			const bool bUpdateHUD = GetOwnerCharacter()->IsLocalHuman();
+			const int32 WeaponIndex = GetCII();
+
+			FHitResult LockOnHit;
+			if (CombatState.isAiming && UBS2FunctionLibrary::GetLockOnTrace(OutHits, LockOnHit, StaticHomingData))
 			{
-				PromoteLockOnStatus(LockOnHitResult);
+				UBS2FunctionLibrary::PromoteLockOnStatus(this, WeaponState, StaticHomingData, LockOnHit, WAC, bUpdateHUD, MakeLockOnTimerDelegate(WeaponIndex, true));
 			}
 			else
 			{
-				DemoteLockOnStatus();
-			}		
-			break;	
+				UBS2FunctionLibrary::DemoteLockOnStatus(this, WeaponState.LockOnState, WAC, bUpdateHUD, MakeLockOnTimerDelegate(WeaponIndex, false));
+			}
+			break;
 		}
+		case EHomingCapability::WireGuided1:
+		case EHomingCapability::WireGuided2:
+			UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(*GetCurrentWeaponBaseState(), RangefinderHitResult);
+			break;
 	}
+}
+
+FTimerDelegate ULoadoutManager::MakeLockOnTimerDelegate(int32 WeaponIndex, bool bAcquired)
+{
+	return FTimerDelegate::CreateWeakLambda(this, [this, WeaponIndex, bAcquired]()
+	{
+		if (!Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(WeaponIndex) || !StaticWeaponDataCache.IsValidIndex(WeaponIndex)) { return; }
+
+		FWeaponState& Weapon = Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex];
+		const EHomingCapability Capability = StaticWeaponDataCache[WeaponIndex]->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability;
+		const bool bHUD = GetOwnerCharacter()->IsLocalHuman();
+		UAudioComponent* WAC = Loadout.WeaponSystem.WeaponAudioComponent.Get();
+
+		if (bAcquired)
+		{
+			UBS2FunctionLibrary::LockOn(this, Weapon, bHUD, Capability, WAC);
+		}
+		else
+		{
+			UBS2FunctionLibrary::CancelLockOn(this, Weapon, bHUD, Capability, WAC);
+		}
+	});
 }
 
 void ULoadoutManager::DemoteLockOnStatus()

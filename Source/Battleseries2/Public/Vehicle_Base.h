@@ -86,6 +86,7 @@ class BATTLESERIES2_API AVehicle_Base : public APawn, public IInteract, public I
 public:
 	// Sets default values for this pawn's properties
 	AVehicle_Base();
+	virtual void OnConstruction(const FTransform& Transform) override;
 
 	//COMPONENTS
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Components")

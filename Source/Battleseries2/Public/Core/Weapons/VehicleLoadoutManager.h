@@ -209,7 +209,8 @@ public:
 	void UpdateSeatRangefinder(int32 SeatIndex, FTransform TraceTransform, TArray<AActor*> ActorsToIgnore);
 	UFUNCTION(BlueprintCallable)
 	void HandleHoming(int32 SeatIndex, FTransform TraceTransform, TArray<AActor*> ActorsToIgnore);
-	//lock-on state machine lives in UBS2FunctionLibrary (Promote/Demote/LockOn/CancelLockOn)
+	
+	FTimerDelegate MakeLockOnTimerDelegate(int32 SeatIndex, int32 WeaponIndex, bool bAcquired);
 
 	UFUNCTION(BlueprintCallable)
 	FName BuildMuzzleName(int32 SeatIndex, int32 WeaponIndex, EMuzzleType MuzzleType, int32 MuzzleIndex);

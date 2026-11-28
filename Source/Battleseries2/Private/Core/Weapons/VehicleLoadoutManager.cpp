@@ -810,46 +810,16 @@ void UVehicleLoadoutManager::HandleHoming(int32 SeatIndex, FTransform TraceTrans
 			FWeaponState& WeaponState = CurrentWeapon.VehicleWeaponState.BaseWeaponRuntimeData;
 			UAudioComponent* WAC = CurrentWeapon.VehicleWeaponState.WeaponAudioComponent.Get();
 			const bool bUpdateHUD = OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].UpdateHUD;
-			const int32 LockWeaponIndex = WeaponIndex;		//copy: timer must target the weapon that started the lock, not whatever CWI is later
-
-			//timers outlive this call, so the callback resolves seat/weapon again when it fires
-			auto MakeLockOnTimer = [this, SeatIndex, LockWeaponIndex](bool bAcquired)
-			{
-				return FTimerDelegate::CreateWeakLambda(this, [this, SeatIndex, LockWeaponIndex, bAcquired]()
-				{
-					FSeatWeaponSystem_Runtime* System = VehicleWeaponSystem.Find(SeatIndex);
-					if (!System || !System->Weapons.IsValidIndex(LockWeaponIndex)) { return; }
-
-					FVehicleWeaponState& VWS = System->Weapons[LockWeaponIndex].VehicleWeaponState;
-					const EHomingCapability Capability = GetBaseWeaponDataInSlot(SeatIndex, LockWeaponIndex).WeaponFunctionality.HomingFunctionality.HomingCapability;
-					const bool bHUD = OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].UpdateHUD;
-
-					if (bAcquired)
-					{
-						UBS2FunctionLibrary::LockOn(this, VWS.BaseWeaponRuntimeData, bHUD, Capability, VWS.WeaponAudioComponent.Get());
-					}
-					else
-					{
-						UBS2FunctionLibrary::CancelLockOn(this, VWS.BaseWeaponRuntimeData, bHUD, Capability, VWS.WeaponAudioComponent.Get());
-					}
-
-					if (Capability == EHomingCapability::RequireLockOn)
-					{
-						int32 Seat = SeatIndex;
-						UpdateWeaponStatusUI(Seat, VWS.BaseWeaponRuntimeData.canFire);
-					}
-				});
-			};
 
 			FHitResult LockOnHitResult;
 			if (UBS2FunctionLibrary::GetLockOnTrace(OutHits, LockOnHitResult, StaticHomingData))
 			{
-				UBS2FunctionLibrary::PromoteLockOnStatus(this, WeaponState, StaticHomingData, LockOnHitResult, WAC, bUpdateHUD, MakeLockOnTimer(true));
+				UBS2FunctionLibrary::PromoteLockOnStatus(this, WeaponState, StaticHomingData, LockOnHitResult, WAC, bUpdateHUD, MakeLockOnTimerDelegate(SeatIndex, WeaponIndex, true));
 			}
 			else
 			{
-				UBS2FunctionLibrary::DemoteLockOnStatus(this, WeaponState.LockOnState, WAC, bUpdateHUD, MakeLockOnTimer(false));
-			}
+				UBS2FunctionLibrary::DemoteLockOnStatus(this, WeaponState.LockOnState, WAC, bUpdateHUD, MakeLockOnTimerDelegate(SeatIndex, WeaponIndex, false));
+			}	
 			break;
 		}
 		case EHomingCapability::WireGuided1:
@@ -857,6 +827,34 @@ void UVehicleLoadoutManager::HandleHoming(int32 SeatIndex, FTransform TraceTrans
 			UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(CurrentWeapon.VehicleWeaponState.BaseWeaponRuntimeData, RangefinderHitResult);
 			break;
 	}
+}
+
+FTimerDelegate UVehicleLoadoutManager::MakeLockOnTimerDelegate(int32 SeatIndex, int32 WeaponIndex, bool bAcquired)
+{
+	return FTimerDelegate::CreateWeakLambda(this, [this, SeatIndex, WeaponIndex, bAcquired]()
+	{
+		FSeatWeaponSystem_Runtime* System = VehicleWeaponSystem.Find(SeatIndex);
+		if (!System || !System->Weapons.IsValidIndex(WeaponIndex)) { return; }
+
+		FVehicleWeaponState& VWS = System->Weapons[WeaponIndex].VehicleWeaponState;
+		const EHomingCapability Capability = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponFunctionality.HomingFunctionality.HomingCapability;
+		const bool bHUD = OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].UpdateHUD;
+
+		if (bAcquired)
+		{
+			UBS2FunctionLibrary::LockOn(this, VWS.BaseWeaponRuntimeData, bHUD, Capability, VWS.WeaponAudioComponent.Get());
+		}
+		else
+		{
+			UBS2FunctionLibrary::CancelLockOn(this, VWS.BaseWeaponRuntimeData, bHUD, Capability, VWS.WeaponAudioComponent.Get());
+		}
+
+		if (Capability == EHomingCapability::RequireLockOn)
+		{
+			int32 Seat = SeatIndex;
+			UpdateWeaponStatusUI(Seat, VWS.BaseWeaponRuntimeData.canFire);
+		}
+	});
 }
 
 #pragma endregion
