@@ -66,7 +66,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battleseries")
 	static UCameraComponent* CreateAndAttachCamera(UObject* Owner, USceneComponent* AttachTarget, FName SocketName);
 	UFUNCTION(Category = "Battleseries")
-	static TWeakObjectPtr<UStaticMeshComponent> CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled);
+	static TWeakObjectPtr<UStaticMeshComponent> CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled, bool CastShadow);
+	UFUNCTION(Category = "Battleseries")
+	static TWeakObjectPtr<USceneCaptureComponent2D> CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None);
 	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
 	static UAudioComponent* CreateAudioComp(const UObject* WorldContextObject, AActor* Owner, USceneComponent* AttachTarget, TSoftObjectPtr<UMetaSoundSource> MetaSound);

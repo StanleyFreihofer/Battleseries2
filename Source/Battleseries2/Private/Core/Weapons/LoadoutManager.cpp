@@ -128,13 +128,17 @@ void ULoadoutManager::Init_GadgetLoadout(TArray<FName> Gadgets)
 
 void ULoadoutManager::Init_ScopeCamera()
 {
-	Loadout.WeaponSystem.ScopeCamera = NewObject<UScopeCaptureComponent>(GetOwner());
+	Loadout.WeaponSystem.ScopeCamera = UBS2FunctionLibrary::CreateAndAttach2DSCC(this, nullptr, NAME_None,  UKismetRenderingLibrary::CreateRenderTarget2D(this, 256, 256, RTF_RGBA16f), SCS_SceneColorHDR, true, NAME_None).Get();
+		
+	/**
+	NewObject<UScopeCaptureComponent>(GetOwner());
 	TObjectPtr<USceneCaptureComponent2D>& ScopeCamera = Loadout.WeaponSystem.ScopeCamera;
 	ScopeCamera->RegisterComponent();
 	ScopeCamera->TextureTarget = UKismetRenderingLibrary::CreateRenderTarget2D(this, 256, 256, RTF_RGBA16f);
 	//ScopeCamera->HideActorComponents(GetOwner(), true);
 	ScopeCamera->bCaptureEveryFrame = true;
 	ScopeCamera->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+	**/
 	UpdateScope(0);
 }
 
@@ -187,7 +191,7 @@ void ULoadoutManager::Init_WAC()
 void ULoadoutManager::Init_AttachmentMesh(FWeaponAttachmentState& RuntimeSlotState, FInfantryWeaponState& WeaponToApplyTo, EAttachmentSlot AttachmentSlot)
 {
 	//Initialize/Create Attachment, attach to gun, cache
-	RuntimeSlotState.SpawnedAttachment = UBS2FunctionLibrary::CreateAndAttachStaticMesh(GetOwner(), WeaponToApplyTo.WeaponMesh.Get(), nullptr, GetSocketNameForSlot(AttachmentSlot), EFirstPersonPrimitiveType::FirstPerson, ECollisionEnabled::QueryOnly);;
+	RuntimeSlotState.SpawnedAttachment = UBS2FunctionLibrary::CreateAndAttachStaticMesh(GetOwner(), WeaponToApplyTo.WeaponMesh.Get(), nullptr, GetSocketNameForSlot(AttachmentSlot), EFirstPersonPrimitiveType::FirstPerson, ECollisionEnabled::QueryOnly, false);;
 }
 
 void ULoadoutManager::Init_AmmoVisuals(int32 WeaponIndex, FName AttachmentID)
@@ -218,7 +222,7 @@ void ULoadoutManager::Init_AmmoVisuals(int32 WeaponIndex, FName AttachmentID)
 		UStaticMesh* Mesh = Element.Mesh.LoadSynchronous();
 		for (const FName& Socket : Sockets)
 		{
-			WeaponState.AmmoVisuals[i].Instances.Add(UBS2FunctionLibrary::CreateAndAttachStaticMesh(GetOwner(), WeaponState.WeaponMesh.Get(), Mesh, Socket, EFirstPersonPrimitiveType::FirstPerson, ECollisionEnabled::QueryOnly));
+			WeaponState.AmmoVisuals[i].Instances.Add(UBS2FunctionLibrary::CreateAndAttachStaticMesh(GetOwner(), WeaponState.WeaponMesh.Get(), Mesh, Socket, EFirstPersonPrimitiveType::FirstPerson, ECollisionEnabled::QueryOnly, false));
 		}
 	}
 }

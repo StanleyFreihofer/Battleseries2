@@ -98,7 +98,7 @@ UENUM(BlueprintType)
 enum class EAlternateViewType : uint8
 {
 	ThirdPerson			UMETA(DisplayName = "Third Person", ToolTip = "Switch to conventional 3rd person view"),
-	FirstPerson			UMETA(DisplayName = "First Person", ToolTip = "Switch to head/conventional view if in an alternate view. If already in first person view, this will do nothing"),
+	FirstPerson			UMETA(DisplayName = "First Person", ToolTip = "Switch to head/conventional view if in an alternate view. If already in first person/widnowed view, this will do nothing"),
 	None				UMETA(DisplayName = "None", ToolTip = "no alternate view available")
 };
 

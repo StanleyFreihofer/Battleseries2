@@ -4,6 +4,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "DrawDebugHelpers.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Data/Items/Weapons/WeaponDefaults.h"
@@ -22,6 +23,7 @@
 #include "Core/Weapons/I_LockOnTarget.h"
 #include "Core/Weapons/VehicleLoadoutManager.h"
 #include "Core/Weapons/Projectiles/Projectile_Base.h"
+#include "Data/Data_Optics.h"
 #include "Data/Items/Gadgets/GadgetTypes.h"
 #include "Data/Items/Weapons/Data_Projectile.h"
 #include "Data/Vehicles/VehicleDefaults.h"
@@ -189,18 +191,44 @@ UCameraComponent* UBS2FunctionLibrary::CreateAndAttachCamera(UObject* Owner, USc
 	return Cam;
 }
 
-TWeakObjectPtr<UStaticMeshComponent> UBS2FunctionLibrary::CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled)
+TWeakObjectPtr<UStaticMeshComponent> UBS2FunctionLibrary::CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled, bool CastShadow)
 {
 	TWeakObjectPtr<UStaticMeshComponent> NewSM = NewObject<UStaticMeshComponent>(Owner);                                                     
 	NewSM->FirstPersonPrimitiveType = FPPrimitiveType;                                                                     
 	NewSM->RegisterComponent();                
-	NewSM->SetCollisionEnabled(CollisionEnabled);			//make this an input
-	NewSM->AttachToComponent(AttachTarget, FAttachmentTransformRules::SnapToTargetIncludingScale, SocketName);         
+	NewSM->SetCollisionEnabled(CollisionEnabled);	
+	NewSM->CastShadow = CastShadow;
+	NewSM->AttachToComponent(AttachTarget, FAttachmentTransformRules::SnapToTargetIncludingScale, SocketName);      
 	if (Mesh)
 	{
 		NewSM->SetStaticMesh(Mesh);   	
 	}
 	return NewSM.Get();                                                                                 
+}
+
+TWeakObjectPtr<USceneCaptureComponent2D> UBS2FunctionLibrary::CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID)
+{
+	TWeakObjectPtr<USceneCaptureComponent2D> New2DSCC = NewObject<USceneCaptureComponent2D>(Owner);
+
+	if (AttachTarget)
+	{
+		New2DSCC->AttachToComponent(AttachTarget, FAttachmentTransformRules::SnapToTargetIncludingScale, SocketName);    
+	}
+	New2DSCC->TextureTarget = TextureRenderTarget;
+	New2DSCC->CaptureSource = CaptureSource;
+	New2DSCC->bCaptureEveryFrame = bCaptureEveryFrame;
+	if (OpticID != NAME_None)
+	{
+		//UseHandleUpdateOptic?
+		New2DSCC->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;                // post chain only runs for FinalColor sources
+		New2DSCC->ShowFlags.SetPostProcessing(true);                 // on by default; set it explicitly anyway
+		New2DSCC->ShowFlags.SetPostProcessMaterial(true);            // needed if FLIR is a post-process material (blendable)
+		New2DSCC->PostProcessSettings = GetDataSubsystem(Owner)->GetOpticDataRow(OpticID)->OpticPPSettings;
+		New2DSCC->PostProcessBlendWeight = 1.f;
+		New2DSCC->bAlwaysPersistRenderingState = true;    
+	}
+	New2DSCC->RegisterComponent();
+	return New2DSCC.Get();
 }
 
 #pragma region WeaponFunctions

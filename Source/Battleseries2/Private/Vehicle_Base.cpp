@@ -2,6 +2,7 @@
 
 #include "Vehicle_Base.h"
 #include "GameFramework/PlayerController.h"			//need because we currently call setviewtarget
+#include "Engine/TextureRenderTarget2D.h"
 #include "Camera/CameraActor.h"
 #include "Data/Vehicles/Data_Vehicle.h"				//need to access members
 #include "Data/Vehicles/Data_Seat.h"				//need to access members
@@ -240,23 +241,24 @@ void AVehicle_Base::Init_DefaultSeatRemoteCamera(int32 SeatIndex)
 	}
 }
 
-void AVehicle_Base::Init_SeatHUDComp(int32& SeatIndex)
+void AVehicle_Base::Init_SeatHUDComp(int32& SeatIndex, int32& DisplayIndex)
 {
 	TObjectPtr<UWidgetComponent> CockpitHUDComponent = NewObject<UWidgetComponent>(this);
+	const FSeatDisplayData& SeatDisplayData = VehicleData->Seats[SeatIndex].SeatDisplays[DisplayIndex];
 	CockpitHUDComponent->RegisterComponent();
-	CockpitHUDComponent->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::KeepRelativeTransform);
-	CockpitHUDComponent->SetRelativeTransform(VehicleData->Seats[SeatIndex].DefaultCharacterContext.SeatHUDTransform);
-	CockpitHUDComponent->SetWidgetClass(VehicleData->Seats[SeatIndex].DefaultCharacterContext.SeatHUD);
-	CockpitHUDComponent->SetDrawSize(VehicleData->Seats[SeatIndex].DefaultCharacterContext.SeatHUDDrawSize);
+	CockpitHUDComponent->AttachToComponent(VehicleMeshComponent, FAttachmentTransformRules::SnapToTargetIncludingScale, SeatDisplayData.HUDAttachSocket);
+	CockpitHUDComponent->SetWidgetClass(SeatDisplayData.SeatHUD);
+	CockpitHUDComponent->SetDrawSize(SeatDisplayData.SeatHUDDrawSize);
+	CockpitHUDComponent->SetRelativeScale3D(FVector(1.f, SeatDisplayData.SeatHUDScale.X, SeatDisplayData.SeatHUDScale.Y));
 	CockpitHUDComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CockpitHUDComponent->SetPivot(FVector2D(0.5f, 0.5f));
 	CockpitHUDComponent->SetOwnerNoSee(false);
-	VehicleCurrentState.SeatStates[SeatIndex].SeatHUDComponent = CockpitHUDComponent;
+	VehicleCurrentState.SeatStates[SeatIndex].Displays[DisplayIndex].SeatHUDComponent = CockpitHUDComponent;
 }
 
 void AVehicle_Base::Init_ThirdPerson(int32 SeatIndex)
 {
-	if (!GetVehicleTypeSeatDefinition(SeatIndex).ThirdPersonDefinition.canEnterTP)		{ return; }
+	if (GetVehicleTypeSeatDefinition(SeatIndex).ThirdPersonDefinition.AlternateViewType != EAlternateViewType::ThirdPerson)		{ return; }
 	FSeatState& SeatState = VehicleCurrentState.SeatStates[SeatIndex];
 	
 	TObjectPtr<USpringArmComponent> NewSpringArmComponent = NewObject<USpringArmComponent>(this);
@@ -281,9 +283,33 @@ void AVehicle_Base::Init_Seats()
 		Init_ThirdPerson(SI);
 
 		const FSeatData& SeatInfo = VehicleData->Seats[SI];
-		if (SeatInfo.DefaultCharacterContext.SeatHUD)
+		
+		//Init_SeatDisplays
+		VehicleCurrentState.SeatStates[SI].Displays.SetNum(SeatInfo.SeatDisplays.Num());
+		for (int32 D = 0; D < SeatInfo.SeatDisplays.Num(); ++D)
 		{
-			Init_SeatHUDComp(SI);
+			//Init_SeatDisplay
+			const FSeatDisplayData& SeatDisplayData = SeatInfo.SeatDisplays[D];
+			//VehicleCurrentState.SeatStates[SI].Displays.Add(FSeatDisplayState());
+			if (!SeatDisplayData.TextureTarget.IsNull())
+			{
+				//Init_DisplayCam(SeatIndex, DisplayIndex)
+				VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCC(this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, SeatDisplayData.TextureTarget.LoadSynchronous(), SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
+			}
+			if (!SeatDisplayData.ScreenMaterial.IsNull())
+			{
+				//Init_DisplayScreen(SeatIndex, DisplayIndex)
+				TObjectPtr<UStaticMesh> DefaultPlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+				VehicleCurrentState.SeatStates[SI].Displays[D].Display = UBS2FunctionLibrary::CreateAndAttachStaticMesh(this, VehicleMeshComponent, DefaultPlane, SeatDisplayData.DisplayAttachSocket, EFirstPersonPrimitiveType::None, ECollisionEnabled::NoCollision, false).Get();
+				TObjectPtr<UStaticMeshComponent> Display = VehicleCurrentState.SeatStates[SI].Displays[D].Display;
+				VehicleCurrentState.SeatStates[SI].Displays[D].Display->SetRelativeScale3D(FVector(SeatDisplayData.GaugeScreenSize.X / 100.f, SeatDisplayData.GaugeScreenSize.Y / 100.f, 1.f));
+				UMaterialInstanceDynamic* MID = Display->CreateDynamicMaterialInstance(0, SeatDisplayData.ScreenMaterial.LoadSynchronous());
+				Display->SetMaterial(0, MID);
+			}
+			if (SeatDisplayData.SeatHUD)
+			{
+				Init_SeatHUDComp(SI, D);	
+			}
 		}
 
 		//auto occupy seats/starting data occupy
@@ -1505,6 +1531,20 @@ const FVehicleTypeSeatDefinition& AVehicle_Base::GetVehicleTypeSeatDefinition(in
 const FSeatData& AVehicle_Base::GetSeatData(int32 SeatIndex)
 {
 	return VehicleData->Seats[SeatIndex];
+}
+
+TObjectPtr<UWidgetComponent> AVehicle_Base::GetReticleSeatHUDComp(int32 SeatIndex)
+{
+	if (VehicleCurrentState.SeatStates[SeatIndex].ReticleHostIndex != INDEX_NONE)
+	{
+		int32& ReticleIndex = VehicleCurrentState.SeatStates[SeatIndex].ReticleHostIndex;
+		if (VehicleCurrentState.SeatStates[SeatIndex].Displays[ReticleIndex].SeatHUDComponent)
+		{
+			return VehicleCurrentState.SeatStates[SeatIndex].Displays[ReticleIndex].SeatHUDComponent;
+		}
+		return nullptr;
+	}
+	return nullptr;
 }
 
 bool AVehicle_Base::IsLocalHumanAboard() const

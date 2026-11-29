@@ -3,6 +3,7 @@
 
 #include "Core/Vehicles/CharacterVehicleManager.h"
 #include "Data/Vehicles/VehicleTypes.h"
+#include "Data/Vehicles/VehicleDefaults.h"
 #include "Data/Characters/CharacterDefaults.h"
 #include "Character_Base.h"
 #include "Vehicle_Base.h"
@@ -510,7 +511,7 @@ void UCharacterVehicleManager::UpdateRangefinder_WindowedVehicle()
 		return;
 	}
 
-	UWidgetComponent* SeatHUDComp = GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].SeatHUDComponent;
+	UWidgetComponent* SeatHUDComp = GetCurrentVehicle()->GetReticleSeatHUDComp(GetCSI());
 	if (!SeatHUDComp)
 	{
 		return;
@@ -631,23 +632,48 @@ void UCharacterVehicleManager::ToggleCurrentViewMode()
 {
 	//it is assumed that if this is called this is a local human
 	if (!GetInVehicle())	{ return; }
-	if (!GetCurrentSeatDefinition().ThirdPersonDefinition.canEnterTP)	{ return; }
-	switch (GetCurrentSeatData().ViewMethod)
+	if (GetCurrentSeatDefinition().ThirdPersonDefinition.AlternateViewType == EAlternateViewType::None)	{ return; }
+	
+	switch (GetCurrentSeatDefinition().ThirdPersonDefinition.AlternateViewType)
 	{
-		case E_ViewMethod::Windowed:
-			if (GetOwnerCharacter()->FPCamera->IsActive())
+		case EAlternateViewType::ThirdPerson:
+		{
+			switch (GetCurrentSeatData().ViewMethod)
 			{
-				GetOwnerCharacter()->FPCamera->Deactivate();
-				GetOwnerCharacter()->UpdateViewTarget(GetCurrentVehicle(), GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].TPCamera);
-			}
-			else
-			{
-				GetOwnerCharacter()->UpdateViewTarget(GetOwnerCharacter(), GetOwnerCharacter()->FPCamera);
+				case E_ViewMethod::Windowed:
+					if (GetOwnerCharacter()->FPCamera->IsActive())
+					{
+						GetOwnerCharacter()->FPCamera->Deactivate();
+						GetOwnerCharacter()->UpdateViewTarget(GetCurrentVehicle(), GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].TPCamera);
+					}
+					else
+					{
+						GetOwnerCharacter()->UpdateViewTarget(GetOwnerCharacter(), GetOwnerCharacter()->FPCamera);
+					}
+					break;
+				case E_ViewMethod::Remote:
+					GetCurrentVehicle()->ToggleRemoteViewMode(GetCSI());	
+					break;
 			}
 			break;
-		case E_ViewMethod::Remote:
-			GetCurrentVehicle()->ToggleRemoteViewMode(GetCSI());	
+		}
+		case EAlternateViewType::FirstPerson:
+		{
+			switch (GetCurrentSeatData().ViewMethod)
+			{
+				case E_ViewMethod::Remote:
+					if (GetOwnerCharacter()->FPCamera->IsActive())
+					{
+						GetOwnerCharacter()->FPCamera->Deactivate();
+						GetOwnerCharacter()->UpdateViewTarget(GetCurrentVehicle(), GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].DefaultCamera);
+					}
+					else
+					{
+						GetOwnerCharacter()->UpdateViewTarget(GetOwnerCharacter(), GetOwnerCharacter()->FPCamera);
+					}
+			}
 			break;
+		}
 	}
 }
 

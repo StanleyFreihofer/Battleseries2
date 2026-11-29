@@ -156,7 +156,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void Init_DefaultSeatRemoteCamera(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
-	void Init_SeatHUDComp(int32& SeatIndex);
+	void Init_SeatHUDComp(int32& SeatIndex, int32& DisplayIndex);
 	UFUNCTION(BlueprintCallable)
 	void Init_ThirdPerson(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
@@ -343,6 +343,9 @@ public:
 	const FVehicleTypeSeatDefinition& GetVehicleTypeSeatDefinition(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	const FSeatData& GetSeatData(int32 SeatIndex);
+
+	TObjectPtr<UWidgetComponent> GetReticleSeatHUDComp(int32 SeatIndex);
+	
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	bool IsLocalHumanAboard() const;
 	UFUNCTION(BlueprintCallable)

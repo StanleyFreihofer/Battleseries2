@@ -105,7 +105,7 @@ struct FSeat3PDefinition
     GENERATED_BODY()
     
     UPROPERTY(EditAnywhere, BlueprintReadOnly)
-    bool canEnterTP = false;
+    EAlternateViewType AlternateViewType = EAlternateViewType::None;
     
     UPROPERTY(EditAnywhere, BlueprintReadOnly)
     float SpringArmLength = 300.f;

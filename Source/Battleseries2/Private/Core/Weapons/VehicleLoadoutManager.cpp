@@ -75,17 +75,19 @@ void UVehicleLoadoutManager::Init_VehicleWeaponSystem(TMap<int32, FSavedSeatLoad
 
 void UVehicleLoadoutManager::Init_HUDReticleQuad(int32 SeatIndex)
 {
-	if (!OwnerDataAccessor->GetVehicleData().Seats[SeatIndex].DefaultCharacterContext.SeatHUD)
-	{
-		return;
-	}
+	if (OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].ReticleHostIndex == INDEX_NONE)		{	return;	}
+	const int32& HostIndex = OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].ReticleHostIndex;
 	TObjectPtr<UStaticMesh> DefaultPlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-	TWeakObjectPtr<UStaticMeshComponent> NewQuad = NewObject<UStaticMeshComponent>(this);
+	TWeakObjectPtr<UStaticMeshComponent> NewQuad = UBS2FunctionLibrary::CreateAndAttachStaticMesh(this, OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].Displays[HostIndex].SeatHUDComponent, DefaultPlane, NAME_None, EFirstPersonPrimitiveType::None, ECollisionEnabled::NoCollision, false);
+	
+		/**
+	NewObject<UStaticMeshComponent>(this);
 	NewQuad->RegisterComponent();
 	NewQuad->AttachToComponent(OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent, FAttachmentTransformRules::SnapToTargetIncludingScale);
 	NewQuad->SetStaticMesh(DefaultPlane);
 	NewQuad->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	NewQuad->SetCastShadow(false);
+	**/
+	//NewQuad->SetCastShadow(false);
 	NewQuad->SetReceivesDecals(false);
 	NewQuad->SetRelativeRotation(FRotator(0.f, -90.f, 90.f));
 	NewQuad->SetRelativeLocation(FVector(0.1f, 0.f, 0.f));
@@ -1242,9 +1244,9 @@ void UVehicleLoadoutManager::AutoloadNewMag(int32 SeatIndex, int32 WeaponIndex, 
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateWeaponStatusHUD_Vehicle(CurrentWeapon.canFire);
 	}
 	//HUD
-	if (OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent)
+	if (OwnerDataAccessor->GetVehicle().GetReticleSeatHUDComp(SeatIndex))
 	{
-		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent->GetUserWidgetObject());
+		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(OwnerDataAccessor->GetVehicle().GetReticleSeatHUDComp(SeatIndex).Get()->GetUserWidgetObject());
 		VehicleHUD->UpdateWeaponStatusHUD(GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponState.BaseWeaponRuntimeData.canFire);
 	}
 
@@ -1423,9 +1425,9 @@ void UVehicleLoadoutManager::EquipWeapon_UpdateUI(int32 SeatIndex, int32 WeaponI
 	);
 
 	//HUD (HUD Component)
-	if (OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent)
+	if (OwnerDataAccessor->GetVehicle().GetReticleSeatHUDComp(SeatIndex))
 	{
-		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent->GetUserWidgetObject());
+		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(OwnerDataAccessor->GetVehicle().GetReticleSeatHUDComp(SeatIndex).Get()->GetUserWidgetObject());
 		VehicleHUD->UpdateEquippedWeaponHUD
 		(
 			GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponClassification.WeaponDisplayNameAbrev,
@@ -1489,9 +1491,9 @@ void UVehicleLoadoutManager::UpdateWeaponStatusUI(int32& SeatIndex, bool& canFir
 	//HMD
 	UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateWeaponStatusHUD_Vehicle(canFire);
 	//HUD Comp
-	if (OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent)
+	if (OwnerDataAccessor->GetVehicle().GetReticleSeatHUDComp(SeatIndex))
 	{
-		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].SeatHUDComponent->GetUserWidgetObject());
+		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(OwnerDataAccessor->GetVehicle().GetReticleSeatHUDComp(SeatIndex).Get()->GetUserWidgetObject());
 		VehicleHUD->UpdateWeaponStatusHUD(canFire);
 	}
 }
@@ -1535,8 +1537,8 @@ void UVehicleLoadoutManager::ToggleOptic(int32 SeatIndex)
 	
 	const bool NewOpticHasPP = CurrentOpticData->OpticPPSettings.WeightedBlendables.Array.Num() > 0;
 	const bool OldOpticHasPP = PreviousOpticData.OpticPPSettings.WeightedBlendables.Array.Num() > 0;
-	bool NewOpticisMagnified = CurrentOpticData->ZoomMagnification != 1.f;
-	bool OldOpticisMagnified = PreviousOpticData.ZoomMagnification != 1.f;
+	//bool NewOpticisMagnified = CurrentOpticData->ZoomMagnification != 1.f;
+	//bool OldOpticisMagnified = PreviousOpticData.ZoomMagnification != 1.f;
 	bool EqualMagnification = CurrentOpticData->ZoomMagnification == PreviousOpticData.ZoomMagnification;
 	const bool& UpdateHUD = GetOwnerVehicle()->VehicleCurrentState.SeatStates[SeatIndex].UpdateHUD;
 	UCameraComponent* Cam = GetOwnerVehicle()->GetRemoteActiveCam(SeatIndex);

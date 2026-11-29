@@ -7,6 +7,21 @@
 #include "VehicleTypes.generated.h"
 
 USTRUCT(BlueprintType)
+struct FSeatDisplayState
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TObjectPtr<UWidgetComponent> SeatHUDComponent = nullptr;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TObjectPtr<USceneCaptureComponent2D> DisplayCamera = nullptr;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TObjectPtr<UStaticMeshComponent> Display = nullptr;
+};
+
+USTRUCT(BlueprintType)
 struct FSeatState
 {
 	GENERATED_BODY()
@@ -16,9 +31,11 @@ struct FSeatState
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool UpdateHUD = false;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	UWidgetComponent* SeatHUDComponent = nullptr;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)		//matches static data list in order
+	TArray<FSeatDisplayState> Displays;
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	int32 ReticleHostIndex = -1;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components")
 	UCameraComponent* DefaultCamera = nullptr;		

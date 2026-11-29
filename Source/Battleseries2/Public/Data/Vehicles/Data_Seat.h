@@ -202,6 +202,52 @@ struct FAvailableItems
 };
 
 USTRUCT(BlueprintType)
+struct FSeatDisplayData
+{
+	GENERATED_BODY()
+	
+	//world-space widget layer
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName HUDAttachSocket = NAME_None;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (tooltip = "actual in-word HUD (worldspace widget), leave this blank if none"))
+	TSubclassOf<UUserWidget> SeatHUD = nullptr;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FVector2D SeatHUDDrawSize = FVector2D(1920.f, 1080.f);		//resolution/how many pixels the widget renders in
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FVector2D SeatHUDScale = FVector2D();		//world size
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (tooltip = "weapon reticle quad attaches to this display, and the windowed rangefinder projects onto its plane"))
+	bool bHostsWeaponReticle = false;
+	
+	//SCREEN LAYER
+	
+	//render target layer
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName DisplayAttachSocket = NAME_None;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "the scale of the static mesh plane that serves as the render target (dimensions in cm)"))
+	FVector2D GaugeScreenSize = FVector2D();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UMaterialInterface> ScreenMaterial = nullptr;
+	
+	//render target camera layer
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName CameraAttachSocket = NAME_None;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName OpticID = NAME_None;;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UTextureRenderTarget2D> TextureTarget = nullptr;
+	
+	
+};
+
+USTRUCT(BlueprintType)
 struct FCharacterSeatContext
 {
 	GENERATED_BODY()
@@ -211,27 +257,12 @@ struct FCharacterSeatContext
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (tooltip = "standard seat HUD/HMD (non-worldspace, added to player screen)"))
 	TSubclassOf<UUserWidget> SeatHMD = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (tooltip = "actual in-word HUD (worldspace widget), leave this blank if none"))
-	TSubclassOf<UUserWidget> SeatHUD = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (tooltip = "relative transform within the vehicle of the widget component", EditCondition = "SeatHUD != nullptr", EditConditionHides = true))
-	FTransform SeatHUDTransform = FTransform();
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "SeatHUD != nullptr", EditConditionHides = true))
-	FVector2D SeatHUDDrawSize = FVector2D();
-
-	//UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	//FTransform SeatTransform = FTransform();
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TSubclassOf<UAnimInstance> SeatABP_FP = nullptr;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TSubclassOf<UAnimInstance> SeatABP_3P = nullptr;
-	
-	//UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	//EControlRotationMethod CharacterRotationMethod = EControlRotationMethod::None;
 };
 
 USTRUCT(BlueprintType)
@@ -244,6 +275,9 @@ struct FSeatData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FCharacterSeatContext DefaultCharacterContext = FCharacterSeatContext();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TArray<FSeatDisplayData> SeatDisplays;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName DefaultOptic = FName("O_60hz");
