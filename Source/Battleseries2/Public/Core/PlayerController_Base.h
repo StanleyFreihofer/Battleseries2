@@ -28,11 +28,6 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void EnterSpawnScreen();
 
-	UFUNCTION(BlueprintCallable)
-	UHUDSubsystem* GetHUDSystem();
-	UFUNCTION(BlueprintCallable, BlueprintPure)
-	UDataManagerSubsystem* GetDataSystem();
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	ALoadoutPreviewStage* PreviewStageActor = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)

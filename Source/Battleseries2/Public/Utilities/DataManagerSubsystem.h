@@ -16,6 +16,7 @@ struct FVehicleAttachmentData;
 struct FOpticData;
 struct FProjectileData;
 struct FCamoData;
+struct FLightingPreset;
 enum class EWeaponType : uint8;
 enum class EVehicleType : uint8;
 class UDA_CharacterDefaults;
@@ -141,6 +142,7 @@ public:
     const FOpticData* GetOpticDataRow(FName RowName) const;
     const FProjectileData* GetProjectileDataRow(FName RowName) const;
     const FCamoData* GetCamoDataRow(FName RowName) const;
+    const FLightingPreset* GetLightingPresetDataRow(FName RowName) const;
 
 private:
     //loaded data
@@ -174,6 +176,9 @@ private:
 
     UPROPERTY()
     UDataTable* CamoDataTable;
+    
+    UPROPERTY()
+    UDataTable* LightingPresetDataTable;
 
     UPROPERTY()
     UDA_CoreDefaults* CoreDefaultsDefinitionsDataAsset;

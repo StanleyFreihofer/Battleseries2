@@ -12,6 +12,7 @@
 #include "Data/Vehicles/Data_Vehicle.h"
 #include "Data/Items/Weapons/Data_VehicleWeapon.h"
 #include "Data/Items/Weapons/Data_Projectile.h"
+#include "Data/Data_LightingPreset.h"
 #include "Data/Data_VehicleAttachments.h"
 #include "Data/Data_Optics.h"
 #include "Data/Data_Camo.h"
@@ -63,6 +64,7 @@ void UDataManagerSubsystem::LoadDataTables()
     OpticDataTable = Settings->OpticDataTableAsset.LoadSynchronous();
     VehicleAttachmentDataTable = Settings->VehicleAttachmentDataTableAsset.LoadSynchronous();
     CamoDataTable = Settings->CamoDataTableAsset.LoadSynchronous();
+    LightingPresetDataTable = Settings->LightingPresetDataTableAsset.LoadSynchronous();
 
     CoreDefaultsDefinitionsDataAsset = Settings->CoreDefaultsDefinitionsDAAsset.LoadSynchronous();
     CustomizationDefaultsDataAsset = Settings->CustomizationDefaultsDAAsset.LoadSynchronous();
@@ -185,6 +187,16 @@ const FCamoData* UDataManagerSubsystem::GetCamoDataRow(FName RowName) const
 {
     const FCamoData* CamoDataPtr = CamoDataTable->FindRow<FCamoData>(RowName, TEXT("CamoDataLookup"));
     return CamoDataPtr;
+}
+
+const FLightingPreset* UDataManagerSubsystem::GetLightingPresetDataRow(FName RowName) const
+{
+    if (!LightingPresetDataTable)
+    {
+        return nullptr;
+    }
+    const FLightingPreset* LightingPresetDataPtr = LightingPresetDataTable->FindRow<FLightingPreset>(RowName, TEXT("LightingPresetDataLookup"));
+    return LightingPresetDataPtr;
 }
 
 TArray<FName> UDataManagerSubsystem::GetAllInfantryWeaponIDs() const

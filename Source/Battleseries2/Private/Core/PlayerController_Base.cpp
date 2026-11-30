@@ -5,6 +5,7 @@
 #include "Utilities/HUDSubsystem.h"
 #include "Utilities/DataManagerSubsystem.h"
 #include "Data/Data_Customization.h"
+#include "Utilities/BS2FunctionLibrary.h"
 
 void APlayerController_Base::BeginPlay()
 {
@@ -14,7 +15,7 @@ void APlayerController_Base::BeginPlay()
 
 void APlayerController_Base::Init_CustomizationScreen()
 {
-	UDA_CustomizationDefaults* CustDefaults = GetDataSystem()->GetCustomizationDefaults();
+	UDA_CustomizationDefaults* CustDefaults = UBS2FunctionLibrary::GetDataSubsystem(GetGameInstance())->GetCustomizationDefaults();
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = this;
 	// This tells Unreal: "Put it exactly where I said, even if it's inside a wall"
@@ -26,14 +27,14 @@ void APlayerController_Base::EnterCustomizationScreen()
 {
 	LastViewTarget = GetViewTarget();
 
-	UDA_CustomizationDefaults* CustDefaults = GetDataSystem()->GetCustomizationDefaults();
-	GetHUDSystem()->SpawnCustomizationUI(CustDefaults->CustomizationWidgetClass);
+	UDA_CustomizationDefaults* CustDefaults = UBS2FunctionLibrary::GetDataSubsystem(this)->GetCustomizationDefaults();
+	UBS2FunctionLibrary::GetHUDSubsystem(GetLocalPlayer())->SpawnCustomizationUI(CustDefaults->CustomizationWidgetClass);
 	FInputModeUIOnly InputMode;
-	InputMode.SetWidgetToFocus(GetHUDSystem()->CustomizationWidget->TakeWidget());
+	InputMode.SetWidgetToFocus(UBS2FunctionLibrary::GetHUDSubsystem(GetLocalPlayer())->CustomizationWidget->TakeWidget());
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
 	bShowMouseCursor = true;
-	GetHUDSystem()->CustomizationWidget->Init_Customization(PreviewStageActor);		
+	UBS2FunctionLibrary::GetHUDSubsystem(GetLocalPlayer())->CustomizationWidget->Init_Customization(PreviewStageActor);		
 
 	SetViewTarget(PreviewStageActor->GetCurrentPreviewCameraActor());
 }
@@ -41,7 +42,7 @@ void APlayerController_Base::EnterCustomizationScreen()
 void APlayerController_Base::ExitCustomizationScreen()
 {
 	SetViewTarget(LastViewTarget.Get());
-	GetHUDSystem()->RemoveCustomizationWidget();
+	UBS2FunctionLibrary::GetHUDSubsystem(GetLocalPlayer())->RemoveCustomizationWidget();
 	FInputModeGameOnly InputMode;
 	SetInputMode(InputMode);
 	bShowMouseCursor = false;
@@ -50,14 +51,3 @@ void APlayerController_Base::ExitCustomizationScreen()
 void APlayerController_Base::EnterSpawnScreen()
 {
 }
-
-UHUDSubsystem* APlayerController_Base::GetHUDSystem()
-{
-	return GetLocalPlayer()->GetSubsystem<UHUDSubsystem>();
-}
-
-UDataManagerSubsystem* APlayerController_Base::GetDataSystem()
-{
-	return GetGameInstance()->GetSubsystem<UDataManagerSubsystem>();
-}
-

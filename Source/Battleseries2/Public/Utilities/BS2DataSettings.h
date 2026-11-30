@@ -29,18 +29,6 @@ class BATTLESERIES2_API UBS2DataSettings : public UDeveloperSettings
     GENERATED_BODY()
 
 public:
-    virtual FName GetCategoryName() const override { return TEXT("Game"); }
-
-    static const UBS2DataSettings* Get() { return GetDefault<UBS2DataSettings>(); }
-
-    // Editor-safe row lookup straight from settings (no subsystem needed).
-    // e.g. UBS2DataSettings::FindRow<FVehicleData>(UBS2DataSettings::Get()->VehicleDataTableAsset, VehicleID)
-    template <typename RowType>
-    static const RowType* FindRow(const TSoftObjectPtr<UDataTable>& Table, FName RowName)
-    {
-        const UDataTable* DT = Table.LoadSynchronous();
-        return DT ? DT->FindRow<RowType>(RowName, TEXT("UBS2DataSettings::FindRow")) : nullptr;
-    }
 
     // Data tables
     UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
@@ -69,6 +57,13 @@ public:
 
     UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
     TSoftObjectPtr<UDataTable> CamoDataTableAsset;
+    
+    UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
+    TSoftObjectPtr<UDataTable> LightingPresetDataTableAsset;
+
+    // Row of LightingPresetDataTableAsset applied when a world begins play. None leaves the level as authored.
+    UPROPERTY(Config, EditAnywhere, Category = "Lighting")          //<--move this to some sort of level or lighting defaults thing
+    FName StartupLightingPresetID;
 
     // Data assets
     UPROPERTY(Config, EditAnywhere, Category = "Data Assets")
@@ -88,4 +83,24 @@ public:
 
     UPROPERTY(Config, EditAnywhere, Category = "Data Assets")
     TSoftObjectPtr<UDA_CustomizationDefaults> CustomizationDefaultsDAAsset;
+    
+    
+    virtual FName GetCategoryName() const override { return TEXT("Game"); }
+
+    static const UBS2DataSettings* Get() { return GetDefault<UBS2DataSettings>(); }
+
+    // Editor-safe row lookup straight from settings (no subsystem needed).
+    // e.g. UBS2DataSettings::FindRow<FVehicleData>(UBS2DataSettings::Get()->VehicleDataTableAsset, VehicleID)
+    template <typename RowType>     //<--allows it choose what struct to call function with (eg. FindRow<FVehicleData>  )
+    static const RowType* GetDataTableRow(const TSoftObjectPtr<UDataTable>& Table, FName RowName)
+    {
+        const UDataTable* DT = Table.LoadSynchronous();
+        return DT ? DT->FindRow<RowType>(RowName, TEXT("UBS2DataSettings::FindRow")) : nullptr;
+    }
+    
+    static const UDataTable* GetDataTable(const TSoftObjectPtr<UDataTable>& Table) 
+    {
+        const UDataTable* DT = Table.LoadSynchronous();
+        return DT;
+    }
 };
