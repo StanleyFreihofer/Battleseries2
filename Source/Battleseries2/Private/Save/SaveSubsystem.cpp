@@ -141,8 +141,8 @@ void USaveSubsystem::SetLoadoutCamoChoice_Vehicle(EVehicleType VehicleType, FNam
 
 void USaveSubsystem::EnsureSeatDefaults(EVehicleType VehicleType, int32 SeatIndex)
 {
-	UDataManagerSubsystem* DataSubsystem = GetGameInstance()->GetSubsystem<UDataManagerSubsystem>();
-	FVehicleTypeSeatDefinition& SeatData = DataSubsystem->GetVehicleDefaults()->VehicleTypeDefintions.Find(VehicleType)->SeatDefinitions[SeatIndex];
+	//UDataManagerSubsystem* DataSubsystem = GetGameInstance()->GetSubsystem<UDataManagerSubsystem>();
+	FVehicleTypeSeatDefinition& SeatData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->VehicleTypeDefintions.Find(VehicleType)->SeatDefinitions[SeatIndex];
 	TArray<FName> Weapons = SeatData.SeatLoadoutOptions.GetDefaultSeatWeapons();
 	
 	// Apply to the save

@@ -103,7 +103,7 @@ void UVehicleLoadoutManager::Init_WAC(int32 SeatIndex)
 {
 	for (auto& SeatWeapon : VehicleWeaponSystem.Find(SeatIndex)->Weapons)
 	{
-		TWeakObjectPtr<UAudioComponent> NewAudioComp = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), OwnerDataAccessor->GetMesh(), UBS2FunctionLibrary::GetDataSubsystem(this)->WeaponDefaultsDAAsset->WeaponDefaults.DefaultWeaponMetaSound);
+		TWeakObjectPtr<UAudioComponent> NewAudioComp = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), OwnerDataAccessor->GetMesh(), UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.DefaultWeaponMetaSound);
 		SeatWeapon.VehicleWeaponState.WeaponAudioComponent = NewAudioComp;
 	}
 }

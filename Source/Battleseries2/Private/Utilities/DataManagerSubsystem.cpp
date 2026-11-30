@@ -21,9 +21,7 @@
 #include "Data/Vehicles/VehicleDefaults.h"
 #include "Data/Data_Customization.h"
 #include "Utilities/GameInstance_Base.h"
-
-//1 BP parent of this
-//variabalize dt's instead of paths
+#include "Utilities/BS2DataSettings.h"
 
 UDataManagerSubsystem::UDataManagerSubsystem()
 {
@@ -41,10 +39,11 @@ bool UDataManagerSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
     if (!Outer) return false;
 
+    // Only create the one class assigned on the GI, so the C++ class and a BP subclass never both exist.
+    // Can point at the C++ class itself (DataManagerSubsystem) once no BP needs BP_DataManagerSubsystem.
     UGameInstance_Base* GI = Cast<UGameInstance_Base>(Outer);
     if (GI && GI->DataManagerSubsystemClass)
     {
-        //return true if class being check is 1 assigned to GI
         return GetClass() == GI->DataManagerSubsystemClass;
     }
 
@@ -53,27 +52,27 @@ bool UDataManagerSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 
 void UDataManagerSubsystem::LoadDataTables()
 {
-    FStreamableManager& Streamable = UAssetManager::GetStreamableManager();
-    UE_LOG(LogTemp, Warning, TEXT("DataManagerSubsystem instance: %s"), *GetName());
-    UE_LOG(LogTemp, Warning, TEXT("VehicleDT: %s"), VehicleDataTableAsset.IsValid() ? TEXT("Valid") : TEXT("Null"));
-    UE_LOG(LogTemp, Warning, TEXT("ProjectileDT: %s"), ProjectileDataTableAsset.IsValid() ? TEXT("Valid") : TEXT("Null"));
+    const UBS2DataSettings* Settings = UBS2DataSettings::Get();
 
-    InfantryWeaponDataTable = InfantryWeaponDataTableAsset.LoadSynchronous();
-    WeaponAttachmentDataTable = WeaponAttachmentDataTableAsset.LoadSynchronous();
-    GadgetDataTable = GadgetDataTableAsset.LoadSynchronous();
-    VehicleDataTable = VehicleDataTableAsset.LoadSynchronous();
-    VehicleWeaponDataTable = VehicleWeaponDataTableAsset.LoadSynchronous();
-    ProjectileDataTable = ProjectileDataTableAsset.LoadSynchronous();
-    OpticDataTable = OpticDataTableAsset.LoadSynchronous();
-    VehicleAttachmentDataTable = VehicleAttachmentDataTableAsset.LoadSynchronous();
-    CamoDataTable = CamoDataTableAsset.LoadSynchronous();
+    InfantryWeaponDataTable = Settings->InfantryWeaponDataTableAsset.LoadSynchronous();
+    WeaponAttachmentDataTable = Settings->WeaponAttachmentDataTableAsset.LoadSynchronous();
+    GadgetDataTable = Settings->GadgetDataTableAsset.LoadSynchronous();
+    VehicleDataTable = Settings->VehicleDataTableAsset.LoadSynchronous();
+    VehicleWeaponDataTable = Settings->VehicleWeaponDataTableAsset.LoadSynchronous();
+    ProjectileDataTable = Settings->ProjectileDataTableAsset.LoadSynchronous();
+    OpticDataTable = Settings->OpticDataTableAsset.LoadSynchronous();
+    VehicleAttachmentDataTable = Settings->VehicleAttachmentDataTableAsset.LoadSynchronous();
+    CamoDataTable = Settings->CamoDataTableAsset.LoadSynchronous();
 
-    CoreDefaultsDefinitionsDataAsset = CoreDefaultsDefinitionsDAAsset.LoadSynchronous();
-    CustomizationDefaultsDataAsset = CustomizationDefaultsDAAsset.LoadSynchronous();
-    CharacterDefaultsDataAsset = CharacterDefaultsDAAsset.LoadSynchronous();
-    SoldierClassDefaultsDataAsset = SoldierClassDefaultsDAAsset.LoadSynchronous();
-    WeaponDefaultsDataAsset = WeaponDefaultsDAAsset.LoadSynchronous();
-    VehicleDefaultsDataAsset = VehicleDefaultsDAAsset.LoadSynchronous();
+    CoreDefaultsDefinitionsDataAsset = Settings->CoreDefaultsDefinitionsDAAsset.LoadSynchronous();
+    CustomizationDefaultsDataAsset = Settings->CustomizationDefaultsDAAsset.LoadSynchronous();
+    CharacterDefaultsDataAsset = Settings->CharacterDefaultsDAAsset.LoadSynchronous();
+    SoldierClassDefaultsDataAsset = Settings->SoldierClassDefaultsDAAsset.LoadSynchronous();
+    WeaponDefaultsDataAsset = Settings->WeaponDefaultsDAAsset.LoadSynchronous();
+    VehicleDefaultsDataAsset = Settings->VehicleDefaultsDAAsset.LoadSynchronous();
+
+    checkf(VehicleDataTable && VehicleWeaponDataTable && ProjectileDataTable,
+        TEXT("[DataManagerSubsystem] Missing data table - check Project Settings -> Game -> BS2 Data"));
 
     check(VehicleDataTable && VehicleWeaponDataTable && ProjectileDataTable);
 

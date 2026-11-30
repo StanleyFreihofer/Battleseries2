@@ -632,6 +632,8 @@ bool UBS2FunctionLibrary::GetCanLockOn_Final(const FWeaponHomingData& HomingData
 
 #pragma endregion
 
+#pragma region Munitions
+
 void UBS2FunctionLibrary::UpdateManuallyGuidedMunition(FHitResult HitResult, TWeakObjectPtr<AProjectile_Base> Projectile)
 {
 	FVector TargetLocation = HitResult.bBlockingHit ? HitResult.ImpactPoint : HitResult.TraceEnd;

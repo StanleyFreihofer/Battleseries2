@@ -33,54 +33,8 @@ class BATTLESERIES2_API UDataManagerSubsystem : public UGameInstanceSubsystem
     GENERATED_BODY()
 
 public:
-    // Editor-assigned soft references
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> InfantryWeaponDataTableAsset;
-    
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> GadgetDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> WeaponAttachmentDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> VehicleDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> VehicleWeaponDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> ProjectileDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> VehicleAttachmentDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> OpticDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> CamoDataTableAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Assets")
-    TSoftObjectPtr<UDA_CharacterDefaults> CharacterDefaultsDAAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Assets")
-    TSoftObjectPtr<UDA_SoldierClassDefaults> SoldierClassDefaultsDAAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Assets")
-    TSoftObjectPtr<UDA_WeaponDefaults> WeaponDefaultsDAAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Assets")
-    TSoftObjectPtr<UDA_VehicleDefaults> VehicleDefaultsDAAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Assets")
-    TSoftObjectPtr<UDA_CustomizationDefaults> CustomizationDefaultsDAAsset;
-
-    UPROPERTY(EditAnywhere, Category = "Data Assets")
-    TSoftObjectPtr<UDA_CoreDefaults> CoreDefaultsDefinitionsDAAsset;
-
-
-
+    // Which tables/assets to load now lives in UBS2DataSettings (Project Settings -> Game -> BS2 Data).
+    // This subsystem only loads + caches them and provides the lookups.
 
     UPROPERTY(BlueprintAssignable)
     FOnDataReady OnDataReady;
