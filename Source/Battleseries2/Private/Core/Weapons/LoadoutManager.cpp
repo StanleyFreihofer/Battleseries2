@@ -1598,7 +1598,7 @@ void ULoadoutManager::ToggleScopeOptic()
 	{
 		//UpdateScopeOptic
 		int32 TotalOpticLevels = WeaponScopeAttachmentData->WeaponSightData.OpticIDs.Num();
-		UBS2FunctionLibrary::UpdateOpticIndex(TotalOpticLevels, CurrentOpticIndex);
+		UBS2FunctionLibrary::RotateList(TotalOpticLevels, CurrentOpticIndex);
 		UpdateScope(CurrentOpticIndex);
 	}
 	else

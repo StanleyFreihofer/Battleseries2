@@ -1525,7 +1525,7 @@ void UVehicleLoadoutManager::ToggleOptic(int32 SeatIndex)
 	FVehicleOpticState& SeatOpticSystem = *VehicleOpticSystem.Find(SeatIndex);
 	int32 POI = SeatOpticSystem.CurrentOpticIndex;
 	int32& NOI = SeatOpticSystem.CurrentOpticIndex; 
-	UBS2FunctionLibrary::UpdateOpticIndex(SeatOpticSystem.CurrentAvailableOptics.Num(), NOI);
+	UBS2FunctionLibrary::RotateList(SeatOpticSystem.CurrentAvailableOptics.Num(), NOI);
 	if (POI == NOI) { return;  }
 	
 	const FOpticData* CurrentOpticData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetOpticDataRow(SeatOpticSystem.CurrentAvailableOptics[NOI]);

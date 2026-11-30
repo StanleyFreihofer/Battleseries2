@@ -736,21 +736,25 @@ void UBS2FunctionLibrary::HandleUpdateOptic(float inDefaultFOV, float inOpticMag
 	//Handles both Post Process (thermal, night vision, etc.) and FOV changes for optics
 	if (inPostProcessData.WeightedBlendables.Array.Num() > 0)
 	{
-		OutPostProcessSettings = inPostProcessData;
-		OutPostProcessWeight = 1.0f;
+		UpdateOptic_PP(inPostProcessData, 1.f, OutPostProcessSettings, OutPostProcessWeight);
 	}
 	else
 	{
-		OutPostProcessSettings = FPostProcessSettings();
-		OutPostProcessWeight = 0.0f;
+		UpdateOptic_PP(FPostProcessSettings(), 0.f, OutPostProcessSettings, OutPostProcessWeight);
 	}
 	OutOpticFOV = inDefaultFOV / inOpticMagnfication;
 }
 
-void UBS2FunctionLibrary::UpdateOpticIndex(int32 TotalOptics, int32& CurrentOpticIndex)
+void UBS2FunctionLibrary::UpdateOptic_PP(FPostProcessSettings inSettings, float inWeight, FPostProcessSettings& OutSettings, float& OutWeight)
 {
-	int32 NewOpticIndex = (CurrentOpticIndex + 1) % TotalOptics;
-	CurrentOpticIndex = NewOpticIndex;
+	OutSettings = inSettings;
+	OutWeight = inWeight;
+}
+
+void UBS2FunctionLibrary::RotateList(int32 ItemTotal, int32& CurrentIndex)
+{
+	int32 NewIndex = (CurrentIndex + 1) % ItemTotal;
+	CurrentIndex = NewIndex;
 }
 
 void UBS2FunctionLibrary::UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioComponent> AC, TArray<TSoftObjectPtr<USoundWave>> AudioList, FName ParameterName)
@@ -763,6 +767,8 @@ void UBS2FunctionLibrary::UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioCom
 	}
 	AC.Get()->SetObjectArrayParameter(ParameterName, LoadedWaves);
 }
+
+#pragma region CombatFunctions
 
 void UBS2FunctionLibrary::HandleApplyDamage(FBaseProjectileState BaseMunitionState, FVector CurrentLocation, FHitResult HitResult)
 {
@@ -826,5 +832,7 @@ bool UBS2FunctionLibrary::TakeDmg(float Damage, float& CurrentHealth)
 	}
 	return HealthDepleted;
 }
+
+#pragma endregion
 
 

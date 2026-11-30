@@ -53,6 +53,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Vehicle|HUD")
     static FString GetVehicleTypeLiteralString(EVehicleType VehicleType);
 
+#pragma region SingletonGetters
     UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Subsystems")
     static UDataManagerSubsystem* GetDataSubsystem(const UObject* WorldContextObject);
     UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Subsystems")
@@ -61,6 +62,8 @@ public:
     static USaveSubsystem* GetSaveSubsystem(const UObject* WorldContextObject);
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Subsystems")
     static UProjectilePoolSubsystem* GetProjectileSystem(const UObject* WorldContextObject);
+#pragma endregion
+	
     static IVehicleDataAccessor* GetVehicleAccessor(AActor* TargetActor);
 	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries")
@@ -69,7 +72,6 @@ public:
 	static TWeakObjectPtr<UStaticMeshComponent> CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled, bool CastShadow);
 	UFUNCTION(Category = "Battleseries")
 	static TWeakObjectPtr<USceneCaptureComponent2D> CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None);
-	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
 	static UAudioComponent* CreateAudioComp(const UObject* WorldContextObject, AActor* Owner, USceneComponent* AttachTarget, TSoftObjectPtr<UMetaSoundSource> MetaSound);
 	
@@ -155,11 +157,17 @@ public:
 	
 	UFUNCTION(BlueprintCallable)
 	static void UpdateGadgetInventory(FGadgetState& Gadget, int32 InventoryDelta, int32 MaxInventoryCount);
-
+	
+#pragma region OpticFunctions
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Optic Functions")
     static void HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, FPostProcessSettings inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight);
+	UFUNCTION(BluprintCallable, Category = "Battleseries | Optic Functions")
+	static void UpdateOptic_PP(FPostProcessSettings inSettings, float inWeight, FPostProcessSettings& OutSettings, float& OutWeight);
+
+	
+	
     UFUNCTION(BlueprintCallable, Category = "Battleseries | Optic Functions")
-    static void UpdateOpticIndex(int32 TotalOptics, int32& CurrentOpticIndex);
+    static void RotateList(int32 ItemTotal, int32& CurrentIndex);
 	
 	UFUNCTION(Category = "Battleseries")
 	static void UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioComponent> AC, TArray<TSoftObjectPtr<USoundWave>> AudioList, FName ParameterName);
