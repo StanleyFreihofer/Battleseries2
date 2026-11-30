@@ -155,7 +155,10 @@ FString UBS2FunctionLibrary::GetVehicleTypeLiteralString(EVehicleType VehicleTyp
 
 UDataManagerSubsystem* UBS2FunctionLibrary::GetDataSubsystem(const UObject* WorldContextObject)
 {
-	return WorldContextObject->GetWorld()->GetGameInstance()->GetSubsystem<UDataManagerSubsystem>();
+	//return WorldContextObject->GetWorld()->GetGameInstance()->GetSubsystem<UDataManagerSubsystem>();
+	UDataManagerSubsystem* DS = WorldContextObject->GetWorld()->GetGameInstance()->GetSubsystem<UDataManagerSubsystem>();
+	checkf(DS, TEXT("No DataManagerSubsystem - is GameInstanceClass (Maps & Modes) set to BP_GameInstance_Base?"));
+	return DS;
 }
 
 UHUDSubsystem* UBS2FunctionLibrary::GetHUDSubsystem(const UObject* WorldContextObject)

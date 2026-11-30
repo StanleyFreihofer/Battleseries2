@@ -22,7 +22,7 @@ class UTextureCube;
 USTRUCT(BlueprintType)
 struct FLightingPreset : public FTableRowBase	
 {
-	GENERATED_BODY(
+	GENERATED_BODY()
 
 	/** Object name of the directional light. Falls back to the first ADirectionalLight in the level. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
