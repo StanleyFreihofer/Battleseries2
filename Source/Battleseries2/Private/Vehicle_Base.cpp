@@ -33,6 +33,7 @@
 #include "PhysicsEngine/BodyInstance.h"
 #include "Components/AudioComponent.h"
 #include "ChaosVehicleMovementComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Core/Combat/VehicleHealthComponent.h"
 
 // Sets default values
@@ -294,7 +295,7 @@ void AVehicle_Base::Init_Seats()
 			if (!SeatDisplayData.TextureTarget.IsNull())
 			{
 				//Init_DisplayCam(SeatIndex, DisplayIndex)
-				VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCC(this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, SeatDisplayData.TextureTarget.LoadSynchronous(), SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
+				VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCCOfClass(USceneCaptureComponent2D::StaticClass(), this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, SeatDisplayData.TextureTarget.LoadSynchronous(), SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
 			}
 			if (!SeatDisplayData.ScreenMaterial.IsNull())
 			{

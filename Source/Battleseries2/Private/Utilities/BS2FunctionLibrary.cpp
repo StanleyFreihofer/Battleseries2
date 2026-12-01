@@ -209,9 +209,9 @@ TWeakObjectPtr<UStaticMeshComponent> UBS2FunctionLibrary::CreateAndAttachStaticM
 	return NewSM.Get();                                                                                 
 }
 
-TWeakObjectPtr<USceneCaptureComponent2D> UBS2FunctionLibrary::CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID)
+TWeakObjectPtr<USceneCaptureComponent2D> UBS2FunctionLibrary::CreateAndAttach2DSCCOfClass(TSubclassOf<USceneCaptureComponent2D> CaptureClass, UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID)
 {
-	TWeakObjectPtr<USceneCaptureComponent2D> New2DSCC = NewObject<USceneCaptureComponent2D>(Owner);
+	TWeakObjectPtr<USceneCaptureComponent2D> New2DSCC = NewObject<USceneCaptureComponent2D>(Owner, CaptureClass);
 
 	if (AttachTarget)
 	{

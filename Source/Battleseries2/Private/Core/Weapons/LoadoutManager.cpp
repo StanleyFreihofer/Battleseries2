@@ -128,7 +128,7 @@ void ULoadoutManager::Init_GadgetLoadout(TArray<FName> Gadgets)
 
 void ULoadoutManager::Init_ScopeCamera()
 {
-	Loadout.WeaponSystem.ScopeCamera = UBS2FunctionLibrary::CreateAndAttach2DSCC(this, nullptr, NAME_None,  UKismetRenderingLibrary::CreateRenderTarget2D(this, 256, 256, RTF_RGBA16f), SCS_SceneColorHDR, true, NAME_None).Get();
+	Loadout.WeaponSystem.ScopeCamera = UBS2FunctionLibrary::CreateAndAttach2DSCC<UScopeCaptureComponent>(this, nullptr, NAME_None,  UKismetRenderingLibrary::CreateRenderTarget2D(this, 256, 256, RTF_RGBA16f), SCS_SceneColorHDR, true, NAME_None);
 		
 	/**
 	NewObject<UScopeCaptureComponent>(GetOwner());

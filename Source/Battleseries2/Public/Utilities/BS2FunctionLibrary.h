@@ -71,7 +71,16 @@ public:
 	UFUNCTION(Category = "Battleseries")
 	static TWeakObjectPtr<UStaticMeshComponent> CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled, bool CastShadow);
 	UFUNCTION(Category = "Battleseries")
-	static TWeakObjectPtr<USceneCaptureComponent2D> CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None);
+	static TWeakObjectPtr<USceneCaptureComponent2D> CreateAndAttach2DSCCOfClass(TSubclassOf<USceneCaptureComponent2D> CaptureClass, UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None);
+	
+	template <typename T = USceneCaptureComponent2D>
+	static T* CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None)
+	{
+		static_assert(TIsDerivedFrom<T, USceneCaptureComponent2D>::Value, "T must derive from USceneCaptureComponent2D");
+		return Cast<T>(CreateAndAttach2DSCCOfClass(T::StaticClass(), Owner, AttachTarget, SocketName, TextureRenderTarget, CaptureSource, bCaptureEveryFrame, OpticID));
+	}
+	
+	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
 	static UAudioComponent* CreateAudioComp(const UObject* WorldContextObject, AActor* Owner, USceneComponent* AttachTarget, TSoftObjectPtr<UMetaSoundSource> MetaSound);
 	
