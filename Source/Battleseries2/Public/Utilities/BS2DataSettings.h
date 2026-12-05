@@ -60,10 +60,9 @@ public:
     
     UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
     TSoftObjectPtr<UDataTable> LightingPresetDataTableAsset;
-
-    // Row of LightingPresetDataTableAsset applied when a world begins play. None leaves the level as authored.
-    UPROPERTY(Config, EditAnywhere, Category = "Lighting")          //<--move this to some sort of level or lighting defaults thing
-    FName StartupLightingPresetID;
+    
+    UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
+    TSoftObjectPtr<UDataTable> WorldDataTableAsset;
 
     // Data assets
     UPROPERTY(Config, EditAnywhere, Category = "Data Assets")

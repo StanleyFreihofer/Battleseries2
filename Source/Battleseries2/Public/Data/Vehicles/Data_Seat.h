@@ -213,11 +213,11 @@ struct FSeatDisplayData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (tooltip = "actual in-word HUD (worldspace widget), leave this blank if none"))
 	TSubclassOf<UUserWidget> SeatHUD = nullptr;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FVector2D SeatHUDDrawSize = FVector2D(1920.f, 1080.f);		//resolution/how many pixels the widget renders in
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (tooltip = "resolution/how many pixels the widget renders in"))
+	FVector2D SeatHUDDrawSize = FVector2D(1920.f, 1080.f);		
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	FVector2D SeatHUDScale = FVector2D();		//world size
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "world size"))
+	FVector2D SeatHUDScale = FVector2D();	
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (tooltip = "weapon reticle quad attaches to this display, and the windowed rangefinder projects onto its plane"))
 	bool bHostsWeaponReticle = false;

@@ -49,10 +49,11 @@ void ULightingPresetSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 
 	const UBS2DataSettings* Settings = UBS2DataSettings::Get();
-	if (Settings && Settings->StartupLightingPresetID != NAME_None)
-	{
-		ApplyPreset(Settings->StartupLightingPresetID);
-	}
+	//if (Settings && Settings->StartupLightingPresetID != NAME_None)
+	//{
+	ApplyPreset(FName("Day"));
+	//}
+	//**/
 }
 
 TArray<FName> ULightingPresetSubsystem::GetPresetIds() const

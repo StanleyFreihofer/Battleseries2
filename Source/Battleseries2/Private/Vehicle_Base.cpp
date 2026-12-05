@@ -28,6 +28,7 @@
 #include "Character_Base.h"							//need to access LSI, CSI, NSI... and probably other things
 #include "Core/Vehicles/CharacterVehicleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "TimerManager.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/BodyInstance.h"
@@ -295,7 +296,9 @@ void AVehicle_Base::Init_Seats()
 			if (!SeatDisplayData.TextureTarget.IsNull())
 			{
 				//Init_DisplayCam(SeatIndex, DisplayIndex)
-				VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCCOfClass(USceneCaptureComponent2D::StaticClass(), this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, SeatDisplayData.TextureTarget.LoadSynchronous(), SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
+				const UTextureRenderTarget2D* Template = SeatDisplayData.TextureTarget.LoadSynchronous();
+				UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(this, Template->SizeX, Template->SizeY, Template->RenderTargetFormat);
+				VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCCOfClass(USceneCaptureComponent2D::StaticClass(), this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, RT, SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
 			}
 			if (!SeatDisplayData.ScreenMaterial.IsNull())
 			{
@@ -305,7 +308,11 @@ void AVehicle_Base::Init_Seats()
 				TObjectPtr<UStaticMeshComponent> Display = VehicleCurrentState.SeatStates[SI].Displays[D].Display;
 				VehicleCurrentState.SeatStates[SI].Displays[D].Display->SetRelativeScale3D(FVector(SeatDisplayData.GaugeScreenSize.X / 100.f, SeatDisplayData.GaugeScreenSize.Y / 100.f, 1.f));
 				UMaterialInstanceDynamic* MID = Display->CreateDynamicMaterialInstance(0, SeatDisplayData.ScreenMaterial.LoadSynchronous());
-				Display->SetMaterial(0, MID);
+				if (VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera)
+				{
+					MID->SetTextureParameterValue("RenderTarget", VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera->TextureTarget);
+				}
+				//Display->SetMaterial(0, MID);
 			}
 			if (SeatDisplayData.SeatHUD)
 			{
