@@ -243,6 +243,30 @@ void AVehicle_Base::Init_DefaultSeatRemoteCamera(int32 SeatIndex)
 	}
 }
 
+void AVehicle_Base::Init_SeatDisplays(int32& SeatIndex)
+{
+	const FSeatData& SeatInfo = VehicleData->Seats[SeatIndex];
+	VehicleCurrentState.SeatStates[SeatIndex].Displays.SetNum(SeatInfo.SeatDisplays.Num());
+	for (int32 D = 0; D < SeatInfo.SeatDisplays.Num(); ++D)
+	{
+		//Init_SeatDisplay
+		const FSeatDisplayData& SeatDisplayData = SeatInfo.SeatDisplays[D];
+
+		if (!SeatDisplayData.TextureTarget.IsNull())
+		{
+			Init_DisplayCam(SeatIndex, D);
+		}
+		if (!SeatDisplayData.ScreenMaterial.IsNull())
+		{
+			Init_DisplayScreen(SeatIndex, D);
+		}
+		if (SeatDisplayData.SeatHUD)
+		{
+			Init_SeatHUDComp(SeatIndex, D);	
+		}
+	}
+}
+
 void AVehicle_Base::Init_SeatHUDComp(int32& SeatIndex, int32& DisplayIndex)
 {
 	TObjectPtr<UWidgetComponent> CockpitHUDComponent = NewObject<UWidgetComponent>(this);
@@ -256,6 +280,32 @@ void AVehicle_Base::Init_SeatHUDComp(int32& SeatIndex, int32& DisplayIndex)
 	CockpitHUDComponent->SetPivot(FVector2D(0.5f, 0.5f));
 	CockpitHUDComponent->SetOwnerNoSee(false);
 	VehicleCurrentState.SeatStates[SeatIndex].Displays[DisplayIndex].SeatHUDComponent = CockpitHUDComponent;
+}
+
+void AVehicle_Base::Init_DisplayScreen(int32& SeatIndex, int32& DisplayIndex)
+{
+	const FSeatDisplayData& SeatDisplayData = VehicleData->Seats[SeatIndex].SeatDisplays[DisplayIndex];
+	FSeatState& SeatState = VehicleCurrentState.SeatStates[SeatIndex];
+	
+	TObjectPtr<UStaticMesh> DefaultPlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	SeatState.Displays[DisplayIndex].Display = UBS2FunctionLibrary::CreateAndAttachStaticMesh(this, VehicleMeshComponent, DefaultPlane, SeatDisplayData.DisplayAttachSocket, EFirstPersonPrimitiveType::None, ECollisionEnabled::NoCollision, false).Get();
+	TObjectPtr<UStaticMeshComponent> Display = SeatState.Displays[DisplayIndex].Display;
+	
+	Display->SetRelativeScale3D(FVector(SeatDisplayData.GaugeScreenSize.X / 100.f, SeatDisplayData.GaugeScreenSize.Y / 100.f, 1.f));
+	UMaterialInstanceDynamic* MID = Display->CreateDynamicMaterialInstance(0, SeatDisplayData.ScreenMaterial.LoadSynchronous());
+	if (SeatState.Displays[DisplayIndex].DisplayCamera)
+	{
+		MID->SetTextureParameterValue("RenderTarget", SeatState.Displays[DisplayIndex].DisplayCamera->TextureTarget);
+	}
+	//Display->SetMaterial(0, MID);
+}
+
+void AVehicle_Base::Init_DisplayCam(int32& SeatIndex, int32& DisplayIndex)
+{
+	const FSeatDisplayData& SeatDisplayData = VehicleData->Seats[SeatIndex].SeatDisplays[DisplayIndex];
+	const UTextureRenderTarget2D* Template = SeatDisplayData.TextureTarget.LoadSynchronous();
+	UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(this, Template->SizeX, Template->SizeY, Template->RenderTargetFormat);
+	VehicleCurrentState.SeatStates[SeatIndex].Displays[DisplayIndex].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCCOfClass(USceneCaptureComponent2D::StaticClass(), this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, RT, SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
 }
 
 void AVehicle_Base::Init_ThirdPerson(int32 SeatIndex)
@@ -283,44 +333,9 @@ void AVehicle_Base::Init_Seats()
 		VehicleLoadoutManager->Init_Optic(SI);
 		Init_DefaultSeatRemoteCamera(SI);	
 		Init_ThirdPerson(SI);
+		Init_SeatDisplays(SI);
 
-		const FSeatData& SeatInfo = VehicleData->Seats[SI];
-		
-		//Init_SeatDisplays
-		VehicleCurrentState.SeatStates[SI].Displays.SetNum(SeatInfo.SeatDisplays.Num());
-		for (int32 D = 0; D < SeatInfo.SeatDisplays.Num(); ++D)
-		{
-			//Init_SeatDisplay
-			const FSeatDisplayData& SeatDisplayData = SeatInfo.SeatDisplays[D];
-			//VehicleCurrentState.SeatStates[SI].Displays.Add(FSeatDisplayState());
-			if (!SeatDisplayData.TextureTarget.IsNull())
-			{
-				//Init_DisplayCam(SeatIndex, DisplayIndex)
-				const UTextureRenderTarget2D* Template = SeatDisplayData.TextureTarget.LoadSynchronous();
-				UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(this, Template->SizeX, Template->SizeY, Template->RenderTargetFormat);
-				VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera = UBS2FunctionLibrary::CreateAndAttach2DSCCOfClass(USceneCaptureComponent2D::StaticClass(), this, VehicleMeshComponent, SeatDisplayData.CameraAttachSocket, RT, SCS_SceneColorHDR, false, SeatDisplayData.OpticID).Get();
-			}
-			if (!SeatDisplayData.ScreenMaterial.IsNull())
-			{
-				//Init_DisplayScreen(SeatIndex, DisplayIndex)
-				TObjectPtr<UStaticMesh> DefaultPlane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-				VehicleCurrentState.SeatStates[SI].Displays[D].Display = UBS2FunctionLibrary::CreateAndAttachStaticMesh(this, VehicleMeshComponent, DefaultPlane, SeatDisplayData.DisplayAttachSocket, EFirstPersonPrimitiveType::None, ECollisionEnabled::NoCollision, false).Get();
-				TObjectPtr<UStaticMeshComponent> Display = VehicleCurrentState.SeatStates[SI].Displays[D].Display;
-				VehicleCurrentState.SeatStates[SI].Displays[D].Display->SetRelativeScale3D(FVector(SeatDisplayData.GaugeScreenSize.X / 100.f, SeatDisplayData.GaugeScreenSize.Y / 100.f, 1.f));
-				UMaterialInstanceDynamic* MID = Display->CreateDynamicMaterialInstance(0, SeatDisplayData.ScreenMaterial.LoadSynchronous());
-				if (VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera)
-				{
-					MID->SetTextureParameterValue("RenderTarget", VehicleCurrentState.SeatStates[SI].Displays[D].DisplayCamera->TextureTarget);
-				}
-				//Display->SetMaterial(0, MID);
-			}
-			if (SeatDisplayData.SeatHUD)
-			{
-				Init_SeatHUDComp(SI, D);	
-			}
-		}
-
-		//auto occupy seats/starting data occupy
+		//Init_AutoOccupySeat(SeatIndex)
 		for (int32 i = 0; i < VehicleStartingData.OccupiedSeats.Num(); ++i)
 		{
 			if (VehicleStartingData.OccupiedSeats[i] == SI)
@@ -476,7 +491,6 @@ void AVehicle_Base::Init_Vehicle_Finalize()
 
 void AVehicle_Base::SetVehicleAndInit(FVehicleStartingData InputVehicleStartingData)
 {
-	//PROBLEM: with vehicle with things like wheels, this currently isnt clearing that (reason to switch to pooling maybe?)
 	UE_LOG(LogTemp, Error, TEXT("VEHICLE REINIT STARTED, SEATS INITIALIZED NOW FALSE"));
 	VehicleStartingData = InputVehicleStartingData;
 	Init_VehicleData();

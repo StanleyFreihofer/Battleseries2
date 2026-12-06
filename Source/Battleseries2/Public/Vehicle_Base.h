@@ -156,7 +156,13 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void Init_DefaultSeatRemoteCamera(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
+	void Init_SeatDisplays(int32& SeatIndex);
+	UFUNCTION(BlueprintCallable)
 	void Init_SeatHUDComp(int32& SeatIndex, int32& DisplayIndex);
+	UFUNCTION(BlueprintCallable)
+	void Init_DisplayScreen(int32& SeatIndex, int32& DisplayIndex);
+	UFUNCTION(BlueprintCallable)
+	void Init_DisplayCam(int32& SeatIndex, int32& DisplayIndex);
 	UFUNCTION(BlueprintCallable)
 	void Init_ThirdPerson(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)

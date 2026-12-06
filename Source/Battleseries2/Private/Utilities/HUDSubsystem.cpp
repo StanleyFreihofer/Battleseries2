@@ -138,7 +138,6 @@ void UHUDSubsystem::UpdateEquippedWeaponHUD_Vehicle(FText WeaponName, UTexture2D
 
 	//weapon status
 	UpdateWeaponStatusHUD_Vehicle(canFire);
-
 }
 
 void UHUDSubsystem::UpdateWeaponReticleHUD_Vehicle(UTexture2D* ImageBrush)
@@ -219,22 +218,24 @@ void UHUDSubsystem::UpdateTurretElevationHUD_Vehicle(float MinPitch, float MaxPi
 	}
 	if (CurrentVehicleHMD && CurrentVehicleHMD->TurretBox)
 	{
-		CurrentVehicleHMD->TurretBox->UpdateOrientationPosition(0.0f, CurrentPitch);
+		CurrentVehicleHMD->TurretBox->UpdateOrientationPosition_Pitch(CurrentPitch);
 	}
 }
 
-void UHUDSubsystem::HandleTurretRotationUpdate(float Yaw)
+void UHUDSubsystem::HandleTurretRotationUpdate(float WorldYaw, float RelativeYaw)
 {
 	//should be bound ONLY to turret rotation
+	//TurretState.X holds the turret's yaw relative to the hull: 0 means pointing over the front, and it's clamped or unwound 
+	//A compass needs where you're actually looking in the world
 
 	if (CurrentVehicleHMD && CurrentVehicleHMD->Compass)
 	{
-		UpdateCompassHUD_Vehicle(Yaw);
+		UpdateCompassHUD_Vehicle(WorldYaw);
 	}
 
 	if (CurrentVehicleHMD && CurrentVehicleHMD->TurretBox)
 	{
-		CurrentVehicleHMD->TurretBox->UpdateOrientationPosition(Yaw, 0.0f);
+		CurrentVehicleHMD->TurretBox->UpdateOrientationPosition_Rotation(RelativeYaw);
 	}
 	// --- EVERYBODY UPDATES TURRET LINES HUD TO REFLECT CHANGE ---
 	UpdateTurretLinesHUD_Vehicle();

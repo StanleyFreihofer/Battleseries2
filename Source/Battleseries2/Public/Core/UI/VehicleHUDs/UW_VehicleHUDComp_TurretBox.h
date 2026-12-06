@@ -13,5 +13,7 @@ public:
 	class UImage* Img_OrientationMarker = nullptr;
 
 	UFUNCTION(BlueprintCallable)
-	void UpdateOrientationPosition(float Rotation, float Pitch);
+	void UpdateOrientationPosition_Pitch(float Pitch);
+	UFUNCTION(BlueprintCallable)
+	void UpdateOrientationPosition_Rotation(float Rotation);
 };

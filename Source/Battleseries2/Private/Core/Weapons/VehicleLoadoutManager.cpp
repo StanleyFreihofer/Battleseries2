@@ -605,7 +605,7 @@ void UVehicleLoadoutManager::ControlTurret(FVector2D InputValue, int32 SeatIndex
 	{
 		if (UCameraComponent* ActiveCam = OwnerDataAccessor->GetVehicle().GetRemoteActiveCam(SeatIndex))
 		{
-			UBS2FunctionLibrary::GetHUDSubsystem(this)->HandleTurretRotationUpdate(ActiveCam->GetComponentRotation().Yaw);
+			UBS2FunctionLibrary::GetHUDSubsystem(this)->HandleTurretRotationUpdate(ActiveCam->GetComponentRotation().Yaw, TurretState.X);
 		}
 	}
 	if (PreviousTurretPitch != NewTurretPitch && OwnerDataAccessor->GetVehicleState().SeatStates[SeatIndex].UpdateHUD)

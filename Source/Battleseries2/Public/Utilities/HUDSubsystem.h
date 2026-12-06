@@ -99,7 +99,7 @@ public:
     UFUNCTION(BlueprintCallable)
     void UpdateTurretElevationHUD_Vehicle(float MinPitch, float MaxPitch, float CurrentPitch);
     UFUNCTION(BlueprintCallable)
-    void HandleTurretRotationUpdate(float Yaw);
+    void HandleTurretRotationUpdate(float WorldYaw, float RelativeYaw);
     UFUNCTION(BlueprintCallable)
     void HandleTurretPitchUpdate(float MinPitch, float MaxPitch, float CurrentPitch);
     UFUNCTION(BlueprintCallable)
