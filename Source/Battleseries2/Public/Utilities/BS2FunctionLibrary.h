@@ -169,9 +169,9 @@ public:
 	
 #pragma region OpticFunctions
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Optic Functions")
-    static void HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, FPostProcessSettings inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight);
+    static void HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, const FPostProcessSettings& inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight);
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Optic Functions")
-	static void UpdateOptic_PP(FPostProcessSettings inSettings, float inWeight, FPostProcessSettings& OutSettings, float& OutWeight);
+	static void UpdateOptic_PP(const FPostProcessSettings& inSettings, const float& inWeight, FPostProcessSettings& OutSettings, float& OutWeight);
 	
 #pragma endregion
 

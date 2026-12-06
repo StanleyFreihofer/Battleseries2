@@ -236,9 +236,11 @@ void AVehicle_Base::Init_DefaultSeatRemoteCamera(int32 SeatIndex)
 		case E_ViewMethod::Remote:
 			NewCamera = UBS2FunctionLibrary::CreateAndAttachCamera(this, VehicleMeshComponent, CameraSocketName);
 			VehicleCurrentState.SeatStates[SeatIndex].DefaultCamera = NewCamera;
-			//UpdateSeatActiveCamera(SeatIndex, NewCamera);
-
-			UpdateRemoteActiveCamPP(SeatIndex, UBS2FunctionLibrary::GetDataSubsystem(this)->GetOpticDataRow(VehicleLoadoutManager->VehicleOpticSystem.Find(SeatIndex)->CurrentAvailableOptics[VehicleLoadoutManager->VehicleOpticSystem.Find(SeatIndex)->CurrentOpticIndex])->OpticPPSettings, 1.0f, GetRemoteActiveCam(SeatIndex));
+			const FPostProcessSettings& InPP = UBS2FunctionLibrary::GetDataSubsystem(this)->GetOpticDataRow(VehicleLoadoutManager->VehicleOpticSystem.Find(SeatIndex)->CurrentAvailableOptics[VehicleLoadoutManager->VehicleOpticSystem.Find(SeatIndex)->CurrentOpticIndex])->OpticPPSettings;
+			FPostProcessSettings& OutPP = GetRemoteActiveCam(SeatIndex)->PostProcessSettings;
+			float& OutWeight = GetRemoteActiveCam(SeatIndex)->PostProcessBlendWeight;
+			UBS2FunctionLibrary::UpdateOptic_PP(InPP, 1.f, OutPP, OutWeight);
+			//UpdateRemoteActiveCamPP(SeatIndex, UBS2FunctionLibrary::GetDataSubsystem(this)->GetOpticDataRow(VehicleLoadoutManager->VehicleOpticSystem.Find(SeatIndex)->CurrentAvailableOptics[VehicleLoadoutManager->VehicleOpticSystem.Find(SeatIndex)->CurrentOpticIndex])->OpticPPSettings, 1.0f, GetRemoteActiveCam(SeatIndex));
 			break;
 	}
 }

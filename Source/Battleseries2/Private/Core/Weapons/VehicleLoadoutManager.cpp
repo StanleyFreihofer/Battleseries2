@@ -1547,7 +1547,9 @@ void UVehicleLoadoutManager::ToggleOptic(int32 SeatIndex)
 	float& CurrentPPBlendWeight = Cam->PostProcessBlendWeight;
 	const float ReticleScale = GetVWID(SeatIndex, GetCWIForSeat(SeatIndex), GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponState.BaseWeaponRuntimeData.WeaponID).WeaponUIInstanceData.ReticleScale;
 	
-	UBS2FunctionLibrary::HandleUpdateOptic(90.f, CurrentOpticData->ZoomMagnification, CurrentFOV, CurrentOpticData->OpticPPSettings, CurrentPPSettings, CurrentPPBlendWeight);
+	const FPostProcessSettings& InPPSettings = CurrentOpticData->OpticPPSettings;
+	
+	UBS2FunctionLibrary::HandleUpdateOptic(90.f, CurrentOpticData->ZoomMagnification, CurrentFOV, InPPSettings, CurrentPPSettings, CurrentPPBlendWeight);
 	
 	if (NewOpticHasPP || !EqualMagnification)
 	{

@@ -222,12 +222,13 @@ TWeakObjectPtr<USceneCaptureComponent2D> UBS2FunctionLibrary::CreateAndAttach2DS
 	New2DSCC->bCaptureEveryFrame = bCaptureEveryFrame;
 	if (OpticID != NAME_None)
 	{
-		//UseHandleUpdateOptic?
 		New2DSCC->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;                // post chain only runs for FinalColor sources
 		New2DSCC->ShowFlags.SetPostProcessing(true);                 // on by default; set it explicitly anyway
 		New2DSCC->ShowFlags.SetPostProcessMaterial(true);            // needed if FLIR is a post-process material (blendable)
-		New2DSCC->PostProcessSettings = GetDataSubsystem(Owner)->GetOpticDataRow(OpticID)->OpticPPSettings;
-		New2DSCC->PostProcessBlendWeight = 1.f;
+		const FPostProcessSettings& PPSettings = GetDataSubsystem(Owner)->GetOpticDataRow(OpticID)->OpticPPSettings;
+		UpdateOptic_PP(PPSettings, 1.f, New2DSCC->PostProcessSettings, New2DSCC->PostProcessBlendWeight);
+		//New2DSCC->PostProcessSettings = GetDataSubsystem(Owner)->GetOpticDataRow(OpticID)->OpticPPSettings;
+		//New2DSCC->PostProcessBlendWeight = 1.f;
 		New2DSCC->bAlwaysPersistRenderingState = true;    
 	}
 	New2DSCC->RegisterComponent();
@@ -427,6 +428,7 @@ void UBS2FunctionLibrary::HandleIfWeaponCanFire(FWeaponState& CurrentWeapon)
 
 void UBS2FunctionLibrary::UpdateWeaponIndex(TArray<FWeaponState> Weapons, int32 InCurrentWeaponIndex, int32& OutNewWeaponIndex)
 {
+	//REPLACE WITH ROTATE LIST
 	OutNewWeaponIndex = (InCurrentWeaponIndex + 1) % Weapons.Num();
 }
 
@@ -736,7 +738,7 @@ void UBS2FunctionLibrary::UpdateGadgetInventory(FGadgetState& Gadget, int32 Inve
 	Gadget.CurrentInventory = FMath::Clamp(Gadget.CurrentInventory + InventoryDelta, 0, MaxInventoryCount);
 }
 
-void UBS2FunctionLibrary::HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, FPostProcessSettings inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight)
+void UBS2FunctionLibrary::HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, const FPostProcessSettings& inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight)
 {
 	//Handles both Post Process (thermal, night vision, etc.) and FOV changes for optics
 	if (inPostProcessData.WeightedBlendables.Array.Num() > 0)
@@ -750,7 +752,7 @@ void UBS2FunctionLibrary::HandleUpdateOptic(float inDefaultFOV, float inOpticMag
 	OutOpticFOV = inDefaultFOV / inOpticMagnfication;
 }
 
-void UBS2FunctionLibrary::UpdateOptic_PP(FPostProcessSettings inSettings, float inWeight, FPostProcessSettings& OutSettings, float& OutWeight)
+void UBS2FunctionLibrary::UpdateOptic_PP(const FPostProcessSettings& inSettings, const float& inWeight, FPostProcessSettings& OutSettings, float& OutWeight)
 {
 	OutSettings = inSettings;
 	OutWeight = inWeight;
