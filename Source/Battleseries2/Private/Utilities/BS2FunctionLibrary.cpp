@@ -2,6 +2,7 @@
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Engine/OverlapResult.h"
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -227,8 +228,6 @@ TWeakObjectPtr<USceneCaptureComponent2D> UBS2FunctionLibrary::CreateAndAttach2DS
 		New2DSCC->ShowFlags.SetPostProcessMaterial(true);            // needed if FLIR is a post-process material (blendable)
 		const FPostProcessSettings& PPSettings = GetDataSubsystem(Owner)->GetOpticDataRow(OpticID)->OpticPPSettings;
 		UpdateOptic_PP(PPSettings, 1.f, New2DSCC->PostProcessSettings, New2DSCC->PostProcessBlendWeight);
-		//New2DSCC->PostProcessSettings = GetDataSubsystem(Owner)->GetOpticDataRow(OpticID)->OpticPPSettings;
-		//New2DSCC->PostProcessBlendWeight = 1.f;
 		New2DSCC->bAlwaysPersistRenderingState = true;    
 	}
 	New2DSCC->RegisterComponent();
@@ -777,27 +776,101 @@ void UBS2FunctionLibrary::UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioCom
 
 #pragma region CombatFunctions
 
-void UBS2FunctionLibrary::HandleApplyDamage(FBaseProjectileState BaseMunitionState, FVector CurrentLocation, FHitResult HitResult)
+void UBS2FunctionLibrary::HandleApplyMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
 {
-	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(HitResult.GetActor())->GetProjectileDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
-	float Distance = FVector::Dist(BaseMunitionState.FireOrigin, CurrentLocation);
-	FVector Direction = (CurrentLocation - BaseMunitionState.FireOrigin).GetSafeNormal();
-	TObjectPtr<AActor> HitActor = HitResult.GetActor();
+	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(World)->GetProjectileDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
 	
+	switch (MunitionDamageData.DamageCategory)
+	{
+		case EDamageCategory::Ballistic:
+			{
+				//ApplyBallisticMunitionDamage
+				float Distance = FVector::Dist(BaseMunitionState.FireOrigin, CurrentLocation);
+				FVector Direction = (CurrentLocation - BaseMunitionState.FireOrigin).GetSafeNormal();
+				TObjectPtr<AActor> HitActor = HitResult.GetActor();
+				float FinalBaseDamage = CalculateMunitionDmg(Distance, HitResult, MunitionDamageData);
+				UGameplayStatics::ApplyPointDamage(HitActor, FinalBaseDamage, Direction, HitResult, nullptr, nullptr, UDamageType::StaticClass());
+				break;
+			}
+		case EDamageCategory::Explosive:
+			ApplyExplosiveMunitionDamage(World, BaseMunitionState, CurrentLocation, HitResult);
+			break;
+	}
+}
+
+void UBS2FunctionLibrary::ApplyExplosiveMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
+{
+	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(World)->GetProjectileDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
+	
+	// 1. gather everything in the outer radius
+	TArray<FOverlapResult> Overlaps;
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
+	ObjectParams.AddObjectTypesToQuery(ECC_Vehicle);
+	ObjectParams.AddObjectTypesToQuery(ECC_PhysicsBody);
+	AActor* DirectHitActor = HitResult.GetActor();
+
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ApplyExplosion), false, nullptr);
+	World->OverlapMultiByObjectType(Overlaps, CurrentLocation, FQuat::Identity, ObjectParams, FCollisionShape::MakeSphere(MunitionDamageData.ExplosiveDamageData.OuterRadius), QueryParams);
+
+	// 2. dedupe (one actor can return several components)
+	TSet<AActor*> Targets;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		if (AActor* Actor = Overlap.GetActor()) { Targets.Add(Actor); }
+	}
+	
+	float Distance = FVector::Dist(BaseMunitionState.FireOrigin, CurrentLocation);
+
+	// 3. direct hit: full damage * multiplier, then excluded from the radial pass
+	if (IsValid(DirectHitActor))
+	{
+		float CalculatedBaseDamage = CalculateMunitionDmg(Distance, HitResult, MunitionDamageData);
+		const float DirectHitDamage = CalculatedBaseDamage * MunitionDamageData.ExplosiveDamageData.DirectHitDamageMultiplier;
+		UGameplayStatics::ApplyDamage(DirectHitActor, DirectHitDamage, nullptr, nullptr, UDamageType::StaticClass());
+		Targets.Remove(DirectHitActor);
+	}
+
+	// 4. radial pass
+	for (AActor* Target : Targets)
+	{
+		const FVector TargetLoc = Target->GetActorLocation();
+
+		// line of sight (gate on Blast.bRequiresLineOfSight once added)
+		FHitResult Block;
+		FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(ExplosionLOS), false, nullptr);
+		TraceParams.AddIgnoredActor(Target);
+		if (World->LineTraceSingleByChannel(Block, CurrentLocation, TargetLoc, ECC_Visibility, TraceParams)) { continue; }
+
+		const float FullDamage = MunitionDamageData.BaseDamageData.CalculateFinalBaseDamage(0.f, GetObjectArmorType(Target));
+		const float Dist  = FVector::Dist(CurrentLocation, TargetLoc);
+		const float Alpha = FMath::Clamp((Dist - MunitionDamageData.ExplosiveDamageData.InnerRadius) / FMath::Max(MunitionDamageData.ExplosiveDamageData.OuterRadius - MunitionDamageData.ExplosiveDamageData.InnerRadius, 1.f), 0.f, 1.f);
+		const float FinalExplosiveDamage = FMath::Lerp(FullDamage, MunitionDamageData.ExplosiveDamageData.MinimumDamage, FMath::Pow(1.f - Alpha, MunitionDamageData.ExplosiveDamageData.DamageFalloffExponent));
+
+		if (FinalExplosiveDamage > 0.f)
+		{
+		    UGameplayStatics::ApplyDamage(Target, FinalExplosiveDamage, nullptr, nullptr, UDamageType::StaticClass());
+		}
+	}
+}
+
+float UBS2FunctionLibrary::CalculateMunitionDmg(float Distance, const FHitResult& HitResult, const FMunitionDamageData& MunitionDamageData)
+{
 	EArmorType TargetArmorType = EArmorType::Infantry;
 	float HitzoneMultiplier = 1.0f;
+	TObjectPtr<AActor> HitActor = HitResult.GetActor();
 	FString EnumString;
 	
+	TargetArmorType = GetObjectArmorType(HitActor);
 	if (HitActor->GetClass()->ImplementsInterface(UDamageable::StaticClass()))
 	{
-		TargetArmorType = IDamageable::Execute_GetArmorType(HitActor);
 		HitzoneMultiplier = IDamageable::Execute_GetHitZoneMultiplier(HitActor, HitResult.BoneName, HitResult.ImpactPoint);
 		
 		const UEnum* EnumPtr = StaticEnum<EArmorType>();
 		EnumString = EnumPtr->GetDisplayNameTextByValue((int64)TargetArmorType).ToString();
 		UE_LOG(LogTemp, Warning, TEXT("[BS2FunctionLibrary::HandleApplyDamage] ArmoryType = %s, HitzoneMultiplier = %f"), *EnumString, HitzoneMultiplier);
 	}
-	
+		
 	float BaseDamage = MunitionDamageData.BaseDamageData.CalculateFinalBaseDamage(Distance, TargetArmorType);				
 	float FinalDamage = BaseDamage * HitzoneMultiplier;
 	
@@ -811,16 +884,18 @@ void UBS2FunctionLibrary::HandleApplyDamage(FBaseProjectileState BaseMunitionSta
 		);
 	}
 	
-	switch (MunitionDamageData.DamageCategory)
+	return FinalDamage;
+}
+
+EArmorType UBS2FunctionLibrary::GetObjectArmorType(AActor* Actor)
+{
+	if (!IsValid(Actor) || !Actor->Implements<UDamageable>()) { return EArmorType::Infantry; }
+	EArmorType TargetArmorType = EArmorType::Infantry;
+	if (Actor->GetClass()->ImplementsInterface(UDamageable::StaticClass()))
 	{
-		case EDamageCategory::Ballistic:
-		//BaseMunitionState.InstigatorPlayerState.Get()->GetOwningController()
-		//BaseMunitionState.InstigatorPlayerState.Get()->GetPawn()
-			UGameplayStatics::ApplyPointDamage(HitResult.GetActor(), FinalDamage, Direction, HitResult, nullptr, nullptr, UDamageType::StaticClass());
-			break;
-		case EDamageCategory::Explosive:
-			break;
+		TargetArmorType = IDamageable::Execute_GetArmorType(Actor);
 	}
+	return TargetArmorType;
 }
 
 bool UBS2FunctionLibrary::TakeDmg(float Damage, float& CurrentHealth)
@@ -841,5 +916,4 @@ bool UBS2FunctionLibrary::TakeDmg(float Damage, float& CurrentHealth)
 }
 
 #pragma endregion
-
 

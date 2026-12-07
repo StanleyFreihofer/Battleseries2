@@ -92,6 +92,10 @@ enum class EEffectCategory : uint8
 {
 	StatEffect		UMETA(DisplayName = "Stat Effect", ToolTip = "driven by target/operation/value"),   
 	Alert        	UMETA(DisplayName = "Alert", ToolTip = "a signal/notification, no stat touched at all")
+	//explosion
+	//intercept
+	//spot
+	//spawn
 };
 
 UENUM(BlueprintType)

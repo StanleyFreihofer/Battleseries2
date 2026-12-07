@@ -184,7 +184,14 @@ public:
 	static void UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioComponent> AC, TArray<TSoftObjectPtr<USoundWave>> AudioList, FName ParameterName);
 	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
-	static void HandleApplyDamage(FBaseProjectileState BaseMunitionState, FVector CurrentLocation, FHitResult HitResult);
+	static void HandleApplyMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult);
+	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
+	static void ApplyExplosiveMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult);
+	
+	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
+	static float CalculateMunitionDmg(float Distance, const FHitResult& HitResult, const FMunitionDamageData& MunitionDamageData);
+	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
+	static EArmorType GetObjectArmorType(AActor* Actor);
 	
 
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")

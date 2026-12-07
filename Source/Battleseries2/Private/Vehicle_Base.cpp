@@ -1499,12 +1499,6 @@ void AVehicle_Base::StopEngine()
 
 #pragma endregion
 
-void AVehicle_Base::UpdateRemoteActiveCamPP(int32 SeatIndex, FPostProcessSettings PPSettings, float BlendWeight, UCameraComponent* Cam)
-{
-	Cam->PostProcessSettings = PPSettings;
-	Cam->PostProcessBlendWeight = BlendWeight;
-}
-
 int32 AVehicle_Base::GetControlledTurret(int32 SeatIndex)
 {
 	return VehicleTypeDefintion->SeatDefinitions[SeatIndex].ControlledTurretIndexes[0];

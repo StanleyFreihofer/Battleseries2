@@ -20,9 +20,15 @@ struct FGadgetState
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TWeakObjectPtr<UStaticMeshComponent> HeldMesh_FP = nullptr;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)					//actual gadget mesh (not the 1 normally held)
+	TWeakObjectPtr<UStaticMeshComponent> HeldMesh2_FP = nullptr;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TWeakObjectPtr<UStaticMeshComponent> HeldMesh_TP = nullptr;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)					//actual gadget mesh (not the 1 normally held)
+	TWeakObjectPtr<UStaticMeshComponent> HeldMesh2_TP = nullptr;
 };
 
 USTRUCT(BlueprintType)

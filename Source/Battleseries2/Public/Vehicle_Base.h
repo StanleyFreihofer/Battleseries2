@@ -241,8 +241,6 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void DeactivateSeatCameras(int32 SeatIndex, int32 DeactivateCamMode);
 	UFUNCTION(BlueprintCallable)
-	void UpdateRemoteActiveCamPP(int32 SeatIndex, FPostProcessSettings PPSettings, float BlendWeight, UCameraComponent* Cam);
-	UFUNCTION(BlueprintCallable)
 	void ToggleRemoteViewMode(int32 SeatIndex);
 #pragma endregion
 	

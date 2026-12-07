@@ -157,8 +157,8 @@ void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimProjectile_Runtime& Si
 			}
 		}
 	}
-	
-	UBS2FunctionLibrary::HandleApplyDamage(SimProjectile.BaseProjectileState, SimProjectile.CurrentLocation, Hit);
+
+	UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), SimProjectile.BaseProjectileState, SimProjectile.CurrentLocation, Hit);
 	
 	UE_LOG(LogTemp, Warning, TEXT("Projectile Hit: %s"), *SimProjectile.BaseProjectileState.MunitionID.ToString());
 	

@@ -1844,7 +1844,7 @@ void ULoadoutManager::OnEquipGadget_BlendOut(UAnimMontage* Montage, bool bInterr
 	
 	if (GadgetData.GadgetType == EGadgetType::Vehicle && GadgetState.ActivePlacedInstances.Num() > 0)
 	{
-		if (GadgetData.AutoUse)
+		if (GadgetData.GadgetActivationData.ActivationMethods.Contains(EGadgetActivation::OnEquip))
 		{
 			UseGadget();
 		}
@@ -1914,6 +1914,8 @@ void ULoadoutManager::DeployGadget()
 			break;
 		}
 		case EGadgetType::Vehicle:
+		{
+			//DeployVehicleGadget()
 			//vehicle is a weird case where only 1 should be deployed at a time so therefore dont deploy 1 if 1 is already deployed/placed
 			if (!GadgetState.ActivePlacedInstances.IsEmpty())	{return;}
 			TObjectPtr<AVehicle_Base> VehicleGadget = GetWorld()->SpawnActorDeferred<AVehicle_Base>(AVehicle_Base::StaticClass(), GetOwner()->GetActorTransform(), GetOwner(), GetOwnerCharacter(), ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -1922,14 +1924,14 @@ void ULoadoutManager::DeployGadget()
 			check(VehicleGadget);
 			NewGadget = VehicleGadget;
 			break;
+		}
+		case EGadgetType::Munition:
+		{
+			break;
+		}
 	}
 	GadgetState.ActivePlacedInstances.Add(NewGadget);
 	UBS2FunctionLibrary::UpdateGadgetInventory(GadgetState, -1, GadgetData.MaxInventoryCount);
-	
-	if (GadgetData.AutoUse)
-	{
-		UseGadget();
-	}
 	
 	if (GadgetState.CurrentInventory == 0)
 	{
@@ -1940,6 +1942,8 @@ void ULoadoutManager::DeployGadget()
 
 void ULoadoutManager::UseGadget()
 {
+	//manual usage of gadget
+	//better word is "Activate"?
 	//gadget is NOT a weapon
 	//calls whatever event on every active placed instance (detonate c4 or control drone for example)
 	int32 GadgetIndex = GetCII();
@@ -1949,6 +1953,9 @@ void ULoadoutManager::UseGadget()
 	
 	switch (GadgetData.GadgetType)
 	{
+		case EGadgetType::Munition:
+			//DetonateMunition
+			break;
 		case EGadgetType::Gadget:
 			break;
 		case EGadgetType::Vehicle:
@@ -1976,6 +1983,10 @@ void ULoadoutManager::OnDeployedVehicleGadgetReady()
 	GetOwnerCharacter()->VehicleManager->AttemptEnterVehicle(VehicleGadget);
 }
 
+#pragma endregion
+
+#pragma region Getters
+
 int32 ULoadoutManager::GetNumWeapons()
 {
 	return Loadout.WeaponSystem.BaseWeaponState.Weapons.Num();
@@ -1985,10 +1996,6 @@ int32 ULoadoutManager::GetNumGadgets()
 {
 	return Loadout.Gadgets.Num();
 }
-
-#pragma endregion
-
-#pragma region Getters
 
 ECharacterItemType ULoadoutManager::GetCategoryForSlot(ELoadoutSlot LoadoutSlot)
 {

@@ -334,12 +334,8 @@ void AProjectile_Base::StartGPSGuidance()
 
 #pragma endregion
 
-void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
+void AProjectile_Base::Detonate(AActor* OtherActor, const FHitResult& Hit)
 {
-	if (OtherActor && (OtherActor == GetOwner() || OtherActor == GetInstigator()))
-	{
-		return; // Safety guard: ignore firing entity
-	}
 	if (ImpactVFX)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVFX, Hit.ImpactPoint, Hit.ImpactNormal.Rotation());
@@ -361,7 +357,7 @@ void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, U
 			);
 		}
 		
-		UBS2FunctionLibrary::HandleApplyDamage(ProjectileState.BaseProjectileState, GetActorLocation(), Hit);
+		UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), ProjectileState.BaseProjectileState, GetActorLocation(), Hit);
 	}
 
 	ProjectileMeshComponent->ClearMoveIgnoreActors();
@@ -376,6 +372,16 @@ void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, U
 	UBS2FunctionLibrary::GetProjectileSystem(this)->ReturnProjectileToPool(this);
 }
 
-void AProjectile_Base::OnImpact()
+void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
 {
+	//do sticky logic here? (c4, semtex?)
+	if (OtherActor && (OtherActor == GetOwner() || OtherActor == GetInstigator()))
+	{
+		return; // Safety guard: ignore firing entity
+	}
+	
+	//void UBS2FunctionLibrary::ApplyExplosion(UObject* WorldContext, FName MunitionID, FVector Origin, AController* InstigatorController, AActor* DamageCauser, AActor* DirectHitActor);
+	Detonate(OtherActor, Hit);
 }
+
+

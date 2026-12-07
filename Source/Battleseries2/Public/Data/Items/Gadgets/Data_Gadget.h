@@ -18,6 +18,16 @@
  * WEAPON GADGETS SHOULD NOT BE LISTED HERE
 **/
 
+//1. ModifierOp (add, subtract, etc)
+//2. EffectValue (how to do non-predefined values (whats the current magsize size for the gun for example?)) 
+//3. thing to modify (would have to be state (maybe sometimes current stats)... health, armor, ammo, reload speed)
+//4. TickInterval (eg. every x seconds)
+//5. what things does it modify (characters, vehicle, projectile)
+	
+	
+//EXAMPLE
+//ADD 30 AMMO 5 CHARACTER			(resupply 30 ammo to character every 5 seconds)
+
 struct FWeaponStatModifierData;
 
 USTRUCT(BlueprintType)
@@ -30,6 +40,9 @@ struct FGadgetAnimData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TSoftObjectPtr<UAnimMontage> DeployGadget = nullptr;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TSoftObjectPtr<UAnimMontage> UseGadget = nullptr;
 };
 
 USTRUCT(BlueprintType)
@@ -57,17 +70,6 @@ struct FGadgetEffectData
 {
 	GENERATED_BODY()
 	
-	
-	//1. ModifierOp (add, subtract, etc)
-	//2. EffectValue (how to do non-predefined values (whats the current magsize size for the gun for example?)) 
-	//3. thing to modify (would have to be state (maybe sometimes current stats)... health, armor, ammo, reload speed)
-	//4. TickInterval (eg. every x seconds)
-	//5. what things does it modify (characters, vehicle, projectile
-	
-	
-	//EXAMPLE
-	//ADD 30 AMMO 5 CHARACTER			(resupply 30 ammo to character every 5 seconds)
-	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EEffectCategory EffectCategory = EEffectCategory::StatEffect;
 	
@@ -75,41 +77,26 @@ struct FGadgetEffectData
 	TMap<EWeaponStateType, FWeaponStatModifierData> WeaponStateModifiers;
 	
 	//STAT modifiers (1 for vehicle, character, weapon, etc)
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "0 = one-shot (claymore, mines); >0 = repeating (crates)"))
-	float TickInterval = 0.f;		//initial vs. consecutive tick interval?
 	
 	//any further filters
 };
 
 USTRUCT(BlueprintType)
-struct FGadgetInstanceData
+struct FGadgetActivationData
 {
-	//Data that defines each instance of this gadget's function and behavior
 	GENERATED_BODY()
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "mesh placed"))
-	TSoftObjectPtr<UStaticMesh> GadgetMesh = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TArray<EGadgetActivation> ActivationMethods; 
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	bool bHasTriggerVolume = false;
-
+	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "bHasTriggerVolume", EditConditionHides))
 	FGadgetTriggerData TriggerData = FGadgetTriggerData();
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	FGadgetEffectData EffectData = FGadgetEffectData();
-	
-	//health/can be destroyed?
-	//can be triggered via being shot or something?
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "time before gadget self-destructs, anything > 0 is considered an active value"))
-	float TimeLimit = 0.f;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "max amount of usages before gadget self-destructs, 0 is considered unlimited usages, 1 is essentially destroy on 1 use/trigger (eg. claymore)"))
-	int32 MaxUsages = 0;
-
-	//any other limits
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "the gadgets activates/triggers every of this value. 0 = one-shot (claymore, mines); >0 = repeating (crates)"))
+	float TickInterval = 0.f;		//initial vs. consecutive tick interval?
 };
 
 USTRUCT(BlueprintType)
@@ -117,53 +104,65 @@ struct FGadgetData : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
 	FText DisplayName = FText();
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
 	FText Description = FText();
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
 	EGadgetType GadgetType = EGadgetType::Gadget;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "if the gadget is a vehicle, this is the VehicleID", EditCondition = "GadgetType == EGadgetType::Vehicle || GadgetType == EGadgetType::Weapon", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity", meta = (ToolTip = "if the gadget is a vehicle, this is the VehicleID, if the gadget is a munition (c4), this is the MunitionID", EditCondition = "GadgetType == EGadgetType::Vehicle || GadgetType == EGadgetType::Munition", EditConditionHides))
 	FName ItemID = NAME_None;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "mesh that you hold"))
-	TSoftObjectPtr<UStaticMesh> HeldGadgetMesh = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carry", meta = (ToolTip = "mesh that you hold"))
+	TSoftObjectPtr<UStaticMesh> HeldGadgetMesh = nullptr;		//<--change to skeletal mesh
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carry", meta = (ToolTip = "placed mesh", EditCondition = "GadgetType == EGadgetType::Gadget", EditConditionHides))
+	TSoftObjectPtr<UStaticMesh> GadgetMesh = nullptr;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carry", meta = (ToolTip = "if valid, this will place an actual gadget mesh in addition to the held mesh in the character's hand at this socket assuming current inventory is > 0, (eg. c4 brick)"))
+	FName GadgetMeshSocket = NAME_None;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carry")
 	FGadgetAnimData GadgetAnimData = FGadgetAnimData();
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "Data that defines each instance of this gadget's function and behavior"))
-	FGadgetInstanceData GadgetInstanceData = FGadgetInstanceData();
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category= "Gadget Effects", meta = (ToolTip = "effects for actual gadgets, not item gadgets such as vehicles, weapons, munitions/projectiles, effects for those should be listed in their respective data", EditCondition = "GadgetType == EGadgetType::Gadget", EditConditionHides))
+	TArray<FGadgetEffectData> GadgetEffects;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Deploy")
 	bool bRequiresPlacementPreview = false;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "the force at which the gadget is thrown at", EditCondition = "bRequiresPlacementPreview == false", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Deploy", meta = (ToolTip = "the force at which the gadget is thrown at", EditCondition = "bRequiresPlacementPreview == false", EditConditionHides))
 	float ThrowForce = 0.f;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "if true, will automatically drop gadget on equip"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category= "Deploy", meta = (ToolTip = "if true, will automatically drop gadget on equip"))
 	bool AutoDrop = false;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "if true, this gadget is able to be picked back up when placed"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Activation")
+	FGadgetActivationData GadgetActivationData = FGadgetActivationData();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory", meta = (ToolTip = "if true, this gadget is able to be picked back up when placed"))
 	bool AbleToPickup = false;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "if true, this gadget will automatically be 'used' on deploy/drop (if c4, auto detonate, if rc vehicle, auto start controlling)"))
-	bool AutoUse = false;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "the default amount of the gadget a person gets"))					//same as max active instances?		//max inventory count?
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory", meta = (ToolTip = "the default amount of the gadget a person gets"))					//same as max active instances?		//max inventory count?
 	int32 DefaultInventoryCount = 1;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "the max  amount of the gadget a person can have"))					
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory", meta = (ToolTip = "the max  amount of the gadget a person can have"))					
 	int32 MaxInventoryCount = 1;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "if > -1, gadgets 'ammo' count will automatically start replenishing at this rate"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory", meta = (ToolTip = "if > -1, gadgets 'ammo' count will automatically start replenishing at this rate"))
 	float AutoRefillRate = -1.f;
 	
 	//replenish delay?
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (TooTip = "the maximum amount of gadget entities/objects that can be placed/active in the world at once. If exceeded the first placed gadget will be deleted and removed from the world"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Instance", meta = (TooTip = "the maximum amount of gadget entities/objects that can be placed/active in the world at once. If exceeded the first placed gadget will be deleted and removed from the world"))
 	int32 MaxActiveInstances = 1;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Instance", meta = (ToolTip = "time before gadget self-destructs, anything > 0 is considered an active value"))
+	float TimeLimit = 0.f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Instance", meta = (ToolTip = "max amount of usages before gadget self-destructs, 0 is considered unlimited usages, 1 is essentially destroy on 1 use/trigger (eg. claymore)"))
+	int32 MaxUsages = 0;
 };

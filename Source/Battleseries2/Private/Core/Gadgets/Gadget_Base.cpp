@@ -48,6 +48,8 @@ void AGadget_Base::BeginPlay()
 	}
 }
 
+#pragma region Factory/Initialization
+
 void AGadget_Base::Init_GadgetData()
 {
 	GadgetData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetGadgetDataRow(GadgetInstanceStartingData.GadgetID);
@@ -58,25 +60,30 @@ void AGadget_Base::Init_GadgetData()
 void AGadget_Base::Init_Gadget()
 {
 	Init_GadgetMesh();
-	if (GadgetData->GadgetInstanceData.bHasTriggerVolume)
+	if (GadgetData->GadgetActivationData.bHasTriggerVolume)
 	{
 		Init_TriggerVolume();
 	}
 	
-	if (GadgetData->GadgetInstanceData.TimeLimit > 0.f)
+	if (GadgetData->TimeLimit > 0.f)
 	{
-		GetWorld()->GetTimerManager().SetTimer(GadgetState.GadgetTimeLimitTimer, this, &AGadget_Base::DestroyGadget, GadgetData->GadgetInstanceData.TimeLimit, false);
+		GetWorld()->GetTimerManager().SetTimer(GadgetState.GadgetTimeLimitTimer, this, &AGadget_Base::DestroyGadget, GadgetData->TimeLimit, false);
+	}
+	
+	if (GadgetData->GadgetActivationData.ActivationMethods.Contains(EGadgetActivation::OnPlaced))
+	{
+		UseGadget();
 	}
 }
 
 void AGadget_Base::Init_GadgetMesh()
 {
-	GadgetMeshComponent->SetStaticMesh(GadgetData->GadgetInstanceData.GadgetMesh.LoadSynchronous());
+	GadgetMeshComponent->SetStaticMesh(GadgetData->GadgetMesh.LoadSynchronous());
 }
 
 void AGadget_Base::Init_TriggerVolume()
 {
-	const FGadgetTriggerData& TriggerData = GadgetData->GadgetInstanceData.TriggerData;
+	const FGadgetTriggerData& TriggerData = GadgetData->GadgetActivationData.TriggerData;
 	
 	switch (TriggerData.ShapeType)
 	{
@@ -108,9 +115,11 @@ void AGadget_Base::Init_TriggerVolume()
 	GadgetState.TriggerVolume->OnComponentEndOverlap.AddDynamic(this, &AGadget_Base::OnTriggerEndOverlap);
 }
 
+#pragma endregion
+
 void AGadget_Base::UseGadget()
 {
-	if (GadgetData->GadgetInstanceData.bHasTriggerVolume)
+	if (GadgetData->GadgetActivationData.bHasTriggerVolume)
 	{
 		TArray<AActor*> OverlappingActors;
 		GadgetState.TriggerVolume->GetOverlappingActors(OverlappingActors);
@@ -128,7 +137,7 @@ void AGadget_Base::UseGadget()
 	}
 	
 	GadgetState.CurrentNumOfUses++;
-	if (GadgetData->GadgetInstanceData.MaxUsages > 0 && GadgetState.CurrentNumOfUses >= GadgetData->GadgetInstanceData.MaxUsages)
+	if (GadgetData->MaxUsages > 0 && GadgetState.CurrentNumOfUses >= GadgetData->MaxUsages)
 	{
 		DestroyGadget();
 	}
@@ -141,11 +150,12 @@ void AGadget_Base::DestroyGadget()
 
 void AGadget_Base::ApplyEffectToCharacter(ACharacter_Base* Character)
 {
-	const FGadgetEffectData& EffectData = GadgetData->GadgetInstanceData.EffectData;
-	
-	if (!EffectData.WeaponStateModifiers.IsEmpty())
+	for (const FGadgetEffectData& EffectData : GadgetData->GadgetEffects)
 	{
-		Character->LoadoutManager->ApplyWeaponStateModifiers(EffectData.WeaponStateModifiers);
+		if (!EffectData.WeaponStateModifiers.IsEmpty())
+		{
+			Character->LoadoutManager->ApplyWeaponStateModifiers(EffectData.WeaponStateModifiers);
+		}
 	}
 }
 
@@ -154,17 +164,17 @@ void AGadget_Base::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedComp, AA
 	UE_LOG(LogTemp, Warning, TEXT("[Gadget_Base::OnTriggerBeginOverlap]"));
 	//if OtherActor not eligible target, return early
 	
-	if (GadgetData->GadgetInstanceData.EffectData.TickInterval <= 0.f)
+	if (!GadgetData->GadgetActivationData.ActivationMethods.Contains(EGadgetActivation::OnOverlap) || !GetIsEligibleTarget(OtherActor)) { return; }
+	if (!GetIsEligibleTarget(OtherActor))	{ return; }
+	if (GadgetData->GadgetActivationData.TickInterval <= 0.f)
 	{
-		//1 shot use (claymore/mine, etc), overlap itself is the trigger
 		UseGadget();
-		//destroy maybe?
 		return;
 	}
 	
 	if (!GetWorld()->GetTimerManager().IsTimerActive(GadgetState.GadgetTickTimer))
 	{
-		GetWorld()->GetTimerManager().SetTimer(GadgetState.GadgetTickTimer, this, &AGadget_Base::UseGadget, GadgetData->GadgetInstanceData.EffectData.TickInterval, true);
+		GetWorld()->GetTimerManager().SetTimer(GadgetState.GadgetTickTimer, this, &AGadget_Base::UseGadget, GadgetData->GadgetActivationData.TickInterval, true);
 	}
 }
 
@@ -191,7 +201,7 @@ bool AGadget_Base::GetIsEligibleTarget(AActor* Actor)
 {
 	check (Actor);
 	
-	for (ECoreObjectType ObjectType : GadgetData->GadgetInstanceData.TriggerData.EligibleObjects)
+	for (ECoreObjectType ObjectType : GadgetData->GadgetActivationData.TriggerData.EligibleObjects)
 	{
 		if (GetActorObjectType(Actor) == ObjectType)
 		{

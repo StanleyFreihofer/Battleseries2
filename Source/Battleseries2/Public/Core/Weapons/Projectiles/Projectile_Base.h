@@ -88,10 +88,11 @@ public:
 	void UpdateManualHoming_GPS();
 	UFUNCTION(BlueprintCallable)
 	void StartGPSGuidance();
+	UFUNCTION(BlueprintCallable)
+	void Detonate(AActor* OtherActor, const FHitResult& Hit);
 	UFUNCTION()
 	void OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
-	UFUNCTION(BlueprintCallable)
-	void OnImpact();
+
 
 protected:
 	UNiagaraSystem* ImpactVFX = nullptr;
