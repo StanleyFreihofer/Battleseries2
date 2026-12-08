@@ -47,7 +47,6 @@ void UProjectilePoolSubsystem::SpawnPoolofProjectile(FName MunitionID, int32 Poo
 		UE_LOG(LogTemp, Warning, TEXT("[ProjectilePoolSubsystem::Initialize] Projectile ActorName: %s"), *NewProjectile->GetName());
 		NewProjectile->SetMunitionAndInit(MunitionID, false);
 		NewProjectile->SetActorHiddenInGame(true);
-		NewProjectile->SetActorEnableCollision(false);
 		//Projectile->GetRootComponent()->SetActive(false);
 		PoolEntry.PooledProjectiles.Add(NewProjectile);
 		//Projectile->RuntimeContext = nullptr; // Clear runtime context
@@ -72,8 +71,13 @@ TWeakObjectPtr<AProjectile_Base> UProjectilePoolSubsystem::AcquireProjectileFrom
 		Pool.PooledProjectiles.RemoveAt(0);
 	}
 
- 	NewProjectile->SetActorHiddenInGame(false);
-	NewProjectile->SetActorEnableCollision(true);
+	if (!NewProjectile.IsValid())
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ProjectilePoolSubsystem::AcquireProjectileFromPool] Pool empty for: %s"), *MunitionID.ToString());
+		return nullptr;
+	}
+
+	NewProjectile->SetActorHiddenInGame(false);
 	NewProjectile->SetActorTickEnabled(true);
 	NewProjectile->ProjectileMovementComponent->SetComponentTickEnabled(true);
 	return NewProjectile; 
@@ -89,11 +93,10 @@ void UProjectilePoolSubsystem::ReturnProjectileToPool(TWeakObjectPtr<AProjectile
 	}
 
 	Projectile->SetActorHiddenInGame(true);
-	Projectile->SetActorEnableCollision(false);
 	Projectile->SetActorTickEnabled(false);
 	Projectile->ProjectileMovementComponent->SetComponentTickEnabled(false);
-	Projectile->MunitionMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Projectile->MunitionMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Projectile->ClearFirer();
+	Projectile->SetMunitionCollision(false);
 
 	FName& MunitionID = Projectile->ProjectileState.BaseMunitionState.MunitionID;
 	ProjectileObjectPools.FindOrAdd(MunitionID).PooledProjectiles.Add(Projectile);
@@ -121,7 +124,9 @@ void UProjectilePoolSubsystem::UpdateSimulatedProjectiles(float DeltaSeconds)
 		NewVelocity = CalculateDrop(Sim.CurrentVelocity, Sim.GravityScale, DeltaSeconds);
 		NewLocation = Sim.CurrentLocation + (NewVelocity * DeltaSeconds);
 
-		bool bDidHit = GetWorld()->LineTraceSingleByChannel(OutHit, Sim.CurrentLocation, NewLocation, ECC_GameTraceChannel1, Params);
+		FCollisionQueryParams SimParams = Params;
+		SimParams.AddIgnoredActors(Sim.BaseMunitionState.IgnoredActors);
+		bool bDidHit = GetWorld()->LineTraceSingleByChannel(OutHit, Sim.CurrentLocation, NewLocation, ECC_GameTraceChannel1, SimParams);
 
 		// 2. Only update the struct if we AREN'T about to delete it
 		if (!bDidHit)

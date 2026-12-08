@@ -1095,7 +1095,6 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleShootProjectileAc
 	if (VehicleWeapon.VehicleWeaponInstanceData.bAreProjectilesMounted && VehicleWeaponState.CurrentMountedProjectiles.Num() > 0)
 	{
 		FiredProjectile = VehicleWeaponState.CurrentMountedProjectiles[0];
-		FiredProjectile->UpdateCollisionIgnores(GetOwner());
 		UBS2FunctionLibrary::SetupMunitionGuidance(FiredProjectile, StaticWeaponData.WeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
 
 		FiredProjectile->FireMunition(FiredProjectile->GetActorForwardVector());		//doesnt use aim direction if mounted right now

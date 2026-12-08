@@ -660,16 +660,8 @@ void UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(FWeaponState& We
 TWeakObjectPtr<AProjectile_Base> UBS2FunctionLibrary::ShootUnmountedMunitionActor(APawn* FiringPawn, TArray<AActor*> ActorsToIgnore, FVector AimDirection, FTransform MuzzleTransform, FName MunitionID, EHomingCapability HomingCapability, FLockOnState LockOnState, FHitResult HitResult)
 {
 	TWeakObjectPtr<AProjectile_Base> FiredProjectile = GetProjectileSystem(FiringPawn)->AcquireProjectileFromPool(MunitionID);
-	//vehicle/character ignore projectile
-	Cast<UPrimitiveComponent>(FiringPawn->GetRootComponent())->IgnoreActorWhenMoving(FiredProjectile.Get(), true);
-	FiringPawn->MoveIgnoreActorAdd(FiredProjectile.Get());
-	FiredProjectile.Get()->MoveIgnoreActorAdd(FiringPawn);
-	for (AActor* Actor : ActorsToIgnore)
-	{
-		//projectile ignore vehicle
-		FiredProjectile->UpdateCollisionIgnores(Actor);
-		FiredProjectile->MoveIgnoreActorAdd(Actor);
-	}
+	if (!FiredProjectile.IsValid())		{ return nullptr; }
+	FiredProjectile->SetFirer(FiringPawn, ActorsToIgnore);
 	SetupMunitionGuidance(FiredProjectile, HomingCapability, LockOnState, HitResult);
 	FiredProjectile->SetActorTransform(MuzzleTransform);
 	FiredProjectile->FireMunition(AimDirection);

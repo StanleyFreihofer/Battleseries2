@@ -61,10 +61,16 @@ public:
 	void FireMunition(FVector AimDirection);
 	UFUNCTION(BlueprintCallable)
 	void StartFlightPlan();
+	// Collision has two states: NoCollision (pooled/racked) or the QueryOnly "Munition" profile (live).
+	// Munitions are never physics bodies, so they can't push simulating vehicles.
 	UFUNCTION(BlueprintCallable)
-	void EnableCollision();
+	void SetMunitionCollision(bool bLive);
+	// Sets owner/instigator once and makes this munition's sweep ignore the firer,
+	// its attached actors, and the actor it's attached to (e.g. the vehicle a soldier sits in).
 	UFUNCTION(BlueprintCallable)
-	void UpdateCollisionIgnores(AActor* ActorToIgnore);
+	void SetFirer(AActor* Firer, const TArray<AActor*>& ExtraIgnores);
+	UFUNCTION(BlueprintCallable)
+	void ClearFirer();
 	UFUNCTION(BlueprintCallable)
 	void UpdateFlightPlan(int32 FlightStageIndex);
 	UFUNCTION(BlueprintCallable)

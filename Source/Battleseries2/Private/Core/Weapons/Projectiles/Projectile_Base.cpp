@@ -20,9 +20,7 @@ AProjectile_Base::AProjectile_Base()
 	MunitionMeshComponent->SetNotifyRigidBodyCollision(true);
 	ProjectileMovementComponent->bRotationFollowsVelocity = true;
 	ProjectileMovementComponent->bInitialVelocityInLocalSpace = true;
-	//MunitionMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-	//MunitionMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
+	MunitionMeshComponent->SetCollisionProfileName(TEXT("NoCollision"));		// fresh and reused pool entries start identical
 }
 
 void AProjectile_Base::BeginPlay()
@@ -85,19 +83,13 @@ void AProjectile_Base::SetPreflightContext(UPrimitiveComponent* AttachComponent,
 	ProjectileState.PreFlightContext.AttachedComponent = AttachComponent;
 	ProjectileState.PreFlightContext.AttachSocket = AttachSocket;
 
-	// Turn off physics/collision while attached to hardpoint
-	MunitionMeshComponent->SetSimulatePhysics(false);
-	//ProjectileMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-	//ProjectileMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// No collision while on the hardpoint
+	SetMunitionCollision(false);
 
 	FAttachmentTransformRules AttachmentRules(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, false);
 	AttachToComponent(AttachComponent, AttachmentRules, AttachSocket);
 
-	AActor* FiringVehicleOrPawn = AttachComponent->GetOwner();
-	if (FiringVehicleOrPawn)
-	{
-		UpdateCollisionIgnores(FiringVehicleOrPawn);
-	}
+	SetFirer(AttachComponent->GetOwner(), {});
 }
 
 void AProjectile_Base::EjectFromPylon()
@@ -123,8 +115,7 @@ void AProjectile_Base::FireMunition(FVector AimDirection)
 
 	ProjectileState.BaseMunitionState.FireOrigin = AimDirection;
 
-	//GetWorldTimerManager().SetTimer(CollisionTimerHandle, this, &AProjectile_Base::EnableCollision, .01f, false);
-	EnableCollision();
+	SetMunitionCollision(true);
 	if (ProjectileData->ActorMunitionData.MunitionFlightPlan.Num() == 0)	{	return;	}
 	StartFlightPlan();
 	UpdateFlightPlan(0);
@@ -142,30 +133,39 @@ void AProjectile_Base::StartFlightPlan()
 	NiagaraComponent->Activate();
 }
 
-void AProjectile_Base::EnableCollision()
+void AProjectile_Base::SetMunitionCollision(bool bLive)
 {
-	MunitionMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	MunitionMeshComponent->SetCollisionResponseToAllChannels(ECR_Block);
-	SetActorEnableCollision(true);
+	MunitionMeshComponent->SetSimulatePhysics(false);
+	MunitionMeshComponent->SetCollisionProfileName(bLive ? TEXT("Munition") : TEXT("NoCollision"));
 }
 
-void AProjectile_Base::UpdateCollisionIgnores(AActor* ActorToIgnore)
+void AProjectile_Base::SetFirer(AActor* Firer, const TArray<AActor*>& ExtraIgnores)
 {
-	if (!ActorToIgnore)		{return; }
-	SetOwner(ActorToIgnore);
-	SetInstigator(Cast<APawn>(ActorToIgnore));
+	ClearFirer();
+	if (!Firer)		{ return; }
 
-	MoveIgnoreActorAdd(ActorToIgnore);
-	MunitionMeshComponent->IgnoreActorWhenMoving(ActorToIgnore, true);
-	Cast<APawn>(ActorToIgnore)->MoveIgnoreActorAdd(this);
+	SetOwner(Firer);
+	SetInstigator(Cast<APawn>(Firer));
 
-	// If firing actor is a weapon or sub-component, also ignore its outer vehicle
-	if (APawn* VehicleOwner = Cast<APawn>(ActorToIgnore->GetOwner()))
+	TArray<AActor*> Ignore = ExtraIgnores;
+	Ignore.Add(Firer);
+	Firer->GetAttachedActors(Ignore, false, true);								// seated characters, turrets, etc.
+	if (AActor* Parent = Firer->GetAttachParentActor())	{ Ignore.Add(Parent); }	// character sitting in a vehicle
+
+	for (AActor* Actor : Ignore)
 	{
-		MoveIgnoreActorAdd(VehicleOwner);
-		MunitionMeshComponent->IgnoreActorWhenMoving(VehicleOwner, true);
-		VehicleOwner->MoveIgnoreActorAdd(Cast<APawn>(this));
+		if (Actor && Actor != this)
+		{
+			MunitionMeshComponent->IgnoreActorWhenMoving(Actor, true);
+		}
 	}
+}
+
+void AProjectile_Base::ClearFirer()
+{
+	MunitionMeshComponent->ClearMoveIgnoreActors();
+	SetOwner(nullptr);
+	SetInstigator(nullptr);
 }
 
 void AProjectile_Base::UpdateFlightPlan(int32 FlightStageIndex)
@@ -375,7 +375,6 @@ void AProjectile_Base::Detonate(AActor* OtherActor, const FHitResult& Hit)
 		UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), ProjectileState.BaseMunitionState, GetActorLocation(), Hit);
 	}
 
-	MunitionMeshComponent->ClearMoveIgnoreActors();
 	MunitionMeshComponent->OnComponentHit.RemoveDynamic(this, &AProjectile_Base::OnHit);
 	if (GetWorld()->GetTimerManager().IsTimerActive(ManualGuidanceTimerHandle))
 	{
