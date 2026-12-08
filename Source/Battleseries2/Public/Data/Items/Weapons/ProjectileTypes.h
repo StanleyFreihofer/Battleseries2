@@ -6,7 +6,7 @@
 class AStaticMeshActor;
 
 USTRUCT(BlueprintType)
-struct FProjectile_PreFlightContext
+struct FMunition_PreFlightContext
 {
 	GENERATED_BODY()
 
@@ -18,7 +18,7 @@ struct FProjectile_PreFlightContext
 };
 
 USTRUCT(BlueprintType)
-struct FBaseProjectileState
+struct FBaseMunitionState
 {
 	GENERATED_BODY()
 	
@@ -36,15 +36,15 @@ struct FBaseProjectileState
 };
 
 USTRUCT(BlueprintType)
-struct FSimProjectile_Runtime
+struct FSimMunition_Runtime
 {
 	GENERATED_BODY()
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	FBaseProjectileState BaseProjectileState = FBaseProjectileState();
+	FBaseMunitionState BaseMunitionState = FBaseMunitionState();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	TWeakObjectPtr<AStaticMeshActor> ProjectileMesh = nullptr;
+	TWeakObjectPtr<AStaticMeshActor> MunitionMesh = nullptr;
 
 	//movement state (updated everytick)
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
@@ -56,12 +56,12 @@ struct FSimProjectile_Runtime
 };
 
 USTRUCT(BlueprintType)
-struct FActorProjectile_Runtime
+struct FMunitionProjectile_Runtime
 {
 	GENERATED_BODY()
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	FBaseProjectileState BaseProjectileState = FBaseProjectileState();
+	FBaseMunitionState BaseMunitionState = FBaseMunitionState();
 
 	//movement state (updated everytick)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)     //the initial location of the projectile (usually while flight, the location to compare to)
@@ -80,5 +80,5 @@ struct FActorProjectile_Runtime
 	float CurrentStageTimer = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FProjectile_PreFlightContext PreFlightContext = FProjectile_PreFlightContext();
+	FMunition_PreFlightContext PreFlightContext = FMunition_PreFlightContext();
 };

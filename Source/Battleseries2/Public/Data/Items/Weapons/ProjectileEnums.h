@@ -10,25 +10,25 @@ enum class EMunitionType : uint8
 {
 	SimProjectile		UMETA(DisplayName = "Sim Projectile"),	
 	ActorProjectile		UMETA(DisplayName = "Actor Projectile"),
-	//grenade?
-	//vfx (fire/incendiary, etc)?
-	//Shotgun shell/pellet?
-	//explosive (c4, mine)?
 };
 
 UENUM(BlueprintType)
-enum class EProjectileType : uint8
+enum class EMunitionCategory : uint8
 {
 	Bullet					UMETA(DisplayName = "Bullet"),		
 	Pellet					UMETA(DisplayName = "Pellet"),		
 	Shell					UMETA(DisplayName = "Shell"),	
 	Rocket					UMETA(DisplayName = "Rocket"),		
 	Missile					UMETA(DisplayName = "Missile"),	
-	Bomb					UMETA(DisplayName = "Bomb")		
+	Bomb					UMETA(DisplayName = "Bomb"),
+	Grenade					UMETA(DisplayName = "Grenade"),
+
+	//vfx (fire/incendiary, etc)?
+	//explosive (c4, mine)?
 };
 
 UENUM(BlueprintType)
-enum class EProjectileLimit : uint8
+enum class EMunitionLimit : uint8
 {
 	NoLimits				UMETA(DisplayName = "Default/No Limits"),
 	LimitedTime				UMETA(DisplayName = "Limited Life Span/Time"),
@@ -64,7 +64,7 @@ enum class EContingencyType : uint8
 };
 
 UENUM(BlueprintType)							//what the munition does
-enum class EProjectileGuidanceMethod : uint8
+enum class EMunitionBehavior : uint8
 {
 	BallisticTrajectory         UMETA(DisplayName = "Default/Ballistic"),			//embedded actor data i guess
 	PitchToAltitude				UMETA(DisplayName = "Pitch To Altitude"),

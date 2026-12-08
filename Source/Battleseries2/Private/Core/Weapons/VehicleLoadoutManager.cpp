@@ -385,7 +385,7 @@ void UVehicleLoadoutManager::ConfigureWeaponCam(int32 SeatIndex, int32 WeaponInd
 			break;
 		case EVehicleWeaponCamMountMethod::MountedProjectile:
 			//uses the first projectile in the list, used for TV Guided missile and sort where there should be a mag size of only 1
-			TargetParent = WeaponSystem.Weapons[WeaponIndex].VehicleWeaponState.CurrentMountedProjectiles[0]->ProjectileMeshComponent;
+			TargetParent = WeaponSystem.Weapons[WeaponIndex].VehicleWeaponState.CurrentMountedProjectiles[0]->MunitionMeshComponent;
 			break;
 	}
 	
@@ -1016,7 +1016,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::FireVehicleWeapon(int32
 	{
 		case EWeaponFireType::Munition:
 		{
-			EMunitionType MunitionType = UBS2FunctionLibrary::GetDataSubsystem(this)->GetProjectileDataRow(StaticWeaponData.WeaponFirePerformance.MunitionID)->MunitionType;
+			EMunitionType MunitionType = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(StaticWeaponData.WeaponFirePerformance.MunitionID)->MunitionType;
 			switch (MunitionType)
 			{
 				case EMunitionType::SimProjectile:
@@ -1098,7 +1098,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleShootProjectileAc
 		FiredProjectile->UpdateCollisionIgnores(GetOwner());
 		UBS2FunctionLibrary::SetupMunitionGuidance(FiredProjectile, StaticWeaponData.WeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
 
-		FiredProjectile->FireProjectile(FiredProjectile->GetActorForwardVector());		//doesnt use aim direction if mounted right now
+		FiredProjectile->FireMunition(FiredProjectile->GetActorForwardVector());		//doesnt use aim direction if mounted right now
 		//call some sort of "drop from rack" function on projectile?
 		if (FiredProjectile.IsValid())
 		{

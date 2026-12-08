@@ -111,7 +111,7 @@ public:
     UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Weapon Functions")
 	static FVector GetAimDirectionFromMuzzle_BP(FHitResult TraceData, FName MuzzleSocketName, USkeletalMeshComponent* WeaponMesh);
     UFUNCTION(Category = "Battleseries | Weapon Functions")
-    static FSimProjectile_Runtime CreateSimProjectile(FName MunitionID, class APlayerState* InstigatorPlayerState, TArray<AActor*> IgnoredActors, FVector MuzzleLocation, float MuzzleSpeed, float GravityScale, FVector AimDirection, UProjectilePoolSubsystem* ProjectileSubsystem);
+    static FSimMunition_Runtime CreateSimProjectile(FName MunitionID, class APlayerState* InstigatorPlayerState, TArray<AActor*> IgnoredActors, FVector MuzzleLocation, float MuzzleSpeed, float GravityScale, FVector AimDirection, UProjectilePoolSubsystem* ProjectileSubsystem);
     UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Weapon Functions")
     static void CalculateReload(int32 MagSize, int32 CAM, int32 CRA, int32& OutCAM, int32& OutCRA);
     UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
@@ -184,9 +184,9 @@ public:
 	static void UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioComponent> AC, TArray<TSoftObjectPtr<USoundWave>> AudioList, FName ParameterName);
 	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
-	static void HandleApplyMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult);
+	static void HandleApplyMunitionDamage(UWorld* World, FBaseMunitionState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult);
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
-	static void ApplyExplosiveMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult);
+	static void ApplyExplosiveMunitionDamage(UWorld* World, FBaseMunitionState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult);
 	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Combat")
 	static float CalculateMunitionDmg(float Distance, const FHitResult& HitResult, const FMunitionDamageData& MunitionDamageData);

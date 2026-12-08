@@ -37,24 +37,24 @@ struct FMunitionVisualData
 };
 
 USTRUCT(BlueprintType)
-struct FProjectileFunctionalityData
+struct FMunitionFunctionalityData
 {
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	bool UseProjectilePOV = false;
+	bool UseMunitionPOV = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	bool ControlProjectile = false;
+	bool ControlMunition = false;
 };
 
 USTRUCT(BlueprintType)
-struct FProjectileBehaviorData
+struct FMunitionBehaviorData
 {
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	EProjectileLimit ProjectileLimit = EProjectileLimit::NoLimits;
+	EMunitionLimit MunitionLimit = EMunitionLimit::NoLimits;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float InitialLifeSpan = 0.0f;
@@ -82,13 +82,13 @@ struct FFlightParameters
 };
 
 USTRUCT(BlueprintType)
-struct FProjectileFlightStage
+struct FMunitionFlightStage
 {
 	GENERATED_BODY()
 
 	// --- BEHAVIOR ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guidance", meta = (ToolTip = "The algorithm to use (Ballistic, Homing, WireGuided, etc.)"))
-	EProjectileGuidanceMethod BehaviorType = EProjectileGuidanceMethod::BallisticTrajectory;
+	EMunitionBehavior BehaviorType = EMunitionBehavior::BallisticTrajectory;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guidance")
 	FFlightParameters GuidanceParams = FFlightParameters(); // e.g., Thrust duration, Turn Rate, Max Speed
@@ -109,18 +109,18 @@ struct FProjectileFlightStage
 };
 
 USTRUCT(BlueprintType)
-struct FActorProjectileData
+struct FActorMunitionData
 {
 	GENERATED_BODY()
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	EProjectileType ProjectileType = EProjectileType::Bullet;
+	EMunitionCategory MunitionCategory = EMunitionCategory::Bullet;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	FProjectileBehaviorData ProjectileBehaviorData = FProjectileBehaviorData();
+	FMunitionBehaviorData MunitionBehaviorData = FMunitionBehaviorData();
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	TArray <FProjectileFlightStage> ProjectileFlightPlan;
+	TArray <FMunitionFlightStage> MunitionFlightPlan;
 };
 
 USTRUCT(BlueprintType)
@@ -196,7 +196,7 @@ struct FMunitionDamageData
 };
 
 USTRUCT(BlueprintType)
-struct FProjectileData : public FTableRowBase
+struct FMunitionData : public FTableRowBase
 {
 	GENERATED_BODY()
 		
@@ -213,6 +213,6 @@ struct FProjectileData : public FTableRowBase
 	FMunitionDamageData MunitionDamageData = FMunitionDamageData();
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditConition = "MunitionType == EMunitionType::ActorProjectile", EditConditionHides))
-	FActorProjectileData ActorProjectileData = FActorProjectileData();
+	FActorMunitionData ActorMunitionData = FActorMunitionData();
 
 };

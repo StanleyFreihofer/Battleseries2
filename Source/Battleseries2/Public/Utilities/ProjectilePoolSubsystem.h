@@ -5,7 +5,7 @@
 #include "ProjectilePoolSubsystem.generated.h"
 
 class AProjectile_Base;
-struct FSimProjectile_Runtime;
+struct FSimMunition_Runtime;
 
 /**
 * ROLES:
@@ -39,7 +39,7 @@ public:
     int32 DefaultPoolSize = 100;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    TArray<FSimProjectile_Runtime> SimulatedProjectiles;
+    TArray<FSimMunition_Runtime> SimulatedProjectiles;
 
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
@@ -58,12 +58,12 @@ public:
     void ReturnProjectileToPool(TWeakObjectPtr<AProjectile_Base> Projectile);
 
     UFUNCTION(BlueprintCallable)
-    void AddNewSimProjectile(const FSimProjectile_Runtime& NewProjectileSim);
+    void AddNewSimProjectile(const FSimMunition_Runtime& NewProjectileSim);
 
     UFUNCTION(BlueprintCallable)
     void UpdateSimulatedProjectiles(float DeltaSeconds);
     UFUNCTION(BlueprintCallable)
-    void HandleSimProjectileHit(FSimProjectile_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 Index);
+    void HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 Index);
 
     UFUNCTION(BlueprintCallable)
     FVector CalculateDrop(FVector Velocity, float Gravity, float DeltaSeconds);

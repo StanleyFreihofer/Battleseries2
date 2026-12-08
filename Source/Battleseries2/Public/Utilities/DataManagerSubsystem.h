@@ -14,7 +14,7 @@ struct FVehicleTypeDefinition;
 struct FVehicleWeaponData;
 struct FVehicleAttachmentData;
 struct FOpticData;
-struct FProjectileData;
+struct FMunitionData;
 struct FCamoData;
 struct FLightingPreset;
 enum class EWeaponType : uint8;
@@ -62,7 +62,7 @@ public:
     UDataTable* GetVehicleWeaponDataTable() const { return VehicleWeaponDataTable; }
 
     UFUNCTION(BlueprintCallable, Category = "Data")
-    UDataTable* GetProjectileDataTable() const { return ProjectileDataTable; }
+    UDataTable* GetMunitionDataTable() const { return MunitionDataTable; }
 
     UFUNCTION(BlueprintCallable, Category = "Data")
     UDataTable* GetVehicleAttachmentDataTable() const { return VehicleAttachmentDataTable; }
@@ -111,7 +111,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Data")
     FGadgetData GetGadgetDataRowCopy(FName RowName) const;
     UFUNCTION(BlueprintCallable, Category = "Data")
-    FProjectileData GetProjectileDataRowCopy(FName RowName) const;
+    FMunitionData GetMunitionDataRowCopy(FName RowName) const;
     UFUNCTION(BlueprintCallable, Category = "Data")
     bool IsDataReady() const { return bDataReady; }
     UFUNCTION(BlueprintCallable)
@@ -140,7 +140,7 @@ public:
     const FVehicleWeaponData* GetVehicleWeaponDataRow(FName RowName) const;
     const FVehicleAttachmentData* GetVehicleAttachmentDataRow(FName RowName) const;
     const FOpticData* GetOpticDataRow(FName RowName) const;
-    const FProjectileData* GetProjectileDataRow(FName RowName) const;
+    const FMunitionData* GetMunitionDataRow(FName RowName) const;
     const FCamoData* GetCamoDataRow(FName RowName) const;
     const FLightingPreset* GetLightingPresetDataRow(FName RowName) const;
 
@@ -163,7 +163,7 @@ private:
     UDataTable* VehicleWeaponDataTable;
 
     UPROPERTY()
-    UDataTable* ProjectileDataTable;
+    UDataTable* MunitionDataTable;
 
     UPROPERTY()
     UDataTable* WeaponDataTable;

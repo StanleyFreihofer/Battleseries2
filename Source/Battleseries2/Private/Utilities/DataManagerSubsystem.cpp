@@ -60,7 +60,7 @@ void UDataManagerSubsystem::LoadDataTables()
     GadgetDataTable = Settings->GadgetDataTableAsset.LoadSynchronous();
     VehicleDataTable = Settings->VehicleDataTableAsset.LoadSynchronous();
     VehicleWeaponDataTable = Settings->VehicleWeaponDataTableAsset.LoadSynchronous();
-    ProjectileDataTable = Settings->ProjectileDataTableAsset.LoadSynchronous();
+    MunitionDataTable = Settings->MunitionDataTableAsset.LoadSynchronous();
     OpticDataTable = Settings->OpticDataTableAsset.LoadSynchronous();
     VehicleAttachmentDataTable = Settings->VehicleAttachmentDataTableAsset.LoadSynchronous();
     CamoDataTable = Settings->CamoDataTableAsset.LoadSynchronous();
@@ -73,10 +73,10 @@ void UDataManagerSubsystem::LoadDataTables()
     WeaponDefaultsDataAsset = Settings->WeaponDefaultsDAAsset.LoadSynchronous();
     VehicleDefaultsDataAsset = Settings->VehicleDefaultsDAAsset.LoadSynchronous();
 
-    checkf(VehicleDataTable && VehicleWeaponDataTable && ProjectileDataTable,
+    checkf(VehicleDataTable && VehicleWeaponDataTable && MunitionDataTable,
         TEXT("[DataManagerSubsystem] Missing data table - check Project Settings -> Game -> BS2 Data"));
 
-    check(VehicleDataTable && VehicleWeaponDataTable && ProjectileDataTable);
+    check(VehicleDataTable && VehicleWeaponDataTable && MunitionDataTable);
 
     bDataReady = true;
     UE_LOG(LogTemp, Warning, TEXT("[DataManagerSubsystem::LoadDataTables] Data tables are loaded"));
@@ -121,9 +121,9 @@ FGadgetData UDataManagerSubsystem::GetGadgetDataRowCopy(FName RowName) const
     return *GadgetData;
 }
 
-FProjectileData UDataManagerSubsystem::GetProjectileDataRowCopy(FName RowName) const
+FMunitionData UDataManagerSubsystem::GetMunitionDataRowCopy(FName RowName) const
 {
-    const FProjectileData* ProjectileData = ProjectileDataTable->FindRow<FProjectileData>(RowName, TEXT("ProjectileDataLookup"));
+    const FMunitionData* ProjectileData = MunitionDataTable->FindRow<FMunitionData>(RowName, TEXT("ProjectileDataLookup"));
     return *ProjectileData;
 }
 
@@ -177,9 +177,9 @@ const FOpticData* UDataManagerSubsystem::GetOpticDataRow(FName RowName) const
     return OpticDataPtr;
 }
 
-const FProjectileData* UDataManagerSubsystem::GetProjectileDataRow(FName RowName) const
+const FMunitionData* UDataManagerSubsystem::GetMunitionDataRow(FName RowName) const
 {
-    const FProjectileData* ProjectileDataPtr = ProjectileDataTable->FindRow<FProjectileData>(RowName, TEXT("ProjectileDataLookup"));
+    const FMunitionData* ProjectileDataPtr = MunitionDataTable->FindRow<FMunitionData>(RowName, TEXT("ProjectileDataLookup"));
     return ProjectileDataPtr;
 }
 
@@ -215,7 +215,7 @@ TArray<FName> UDataManagerSubsystem::GetAllVehicleIDs() const
 
 TArray<FName> UDataManagerSubsystem::GetAllProjectileIDs() const
 {
-    UDataTable* ProjectileDT = GetProjectileDataTable();
+    UDataTable* ProjectileDT = GetMunitionDataTable();
     TArray<FName> AllProjectileRowNames = ProjectileDT->GetRowNames();
     return AllProjectileRowNames;
 }

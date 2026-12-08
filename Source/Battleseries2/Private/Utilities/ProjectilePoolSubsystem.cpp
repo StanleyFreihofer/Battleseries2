@@ -32,7 +32,7 @@ void UProjectilePoolSubsystem::SpawnPoolofProjectile(FName MunitionID, int32 Poo
 {
 	FProjectilePoolEntry PoolEntry;
 
-	const FProjectileData* ProjectileData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetProjectileDataRow(MunitionID);
+	const FMunitionData* ProjectileData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionID);
 	
 	if (ProjectileData->MunitionType == EMunitionType::SimProjectile)
 	{
@@ -45,7 +45,7 @@ void UProjectilePoolSubsystem::SpawnPoolofProjectile(FName MunitionID, int32 Poo
 
 		AProjectile_Base* NewProjectile = GetWorld()->SpawnActor<AProjectile_Base>(AProjectile_Base::StaticClass());
 		UE_LOG(LogTemp, Warning, TEXT("[ProjectilePoolSubsystem::Initialize] Projectile ActorName: %s"), *NewProjectile->GetName());
-		NewProjectile->SetProjectileAndInit(MunitionID, false);
+		NewProjectile->SetMunitionAndInit(MunitionID, false);
 		NewProjectile->SetActorHiddenInGame(true);
 		NewProjectile->SetActorEnableCollision(false);
 		//Projectile->GetRootComponent()->SetActive(false);
@@ -92,16 +92,16 @@ void UProjectilePoolSubsystem::ReturnProjectileToPool(TWeakObjectPtr<AProjectile
 	Projectile->SetActorEnableCollision(false);
 	Projectile->SetActorTickEnabled(false);
 	Projectile->ProjectileMovementComponent->SetComponentTickEnabled(false);
-	Projectile->ProjectileMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Projectile->ProjectileMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Projectile->MunitionMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Projectile->MunitionMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	FName& MunitionID = Projectile->ProjectileState.BaseProjectileState.MunitionID;
+	FName& MunitionID = Projectile->ProjectileState.BaseMunitionState.MunitionID;
 	ProjectileObjectPools.FindOrAdd(MunitionID).PooledProjectiles.Add(Projectile);
 
 	Projectile->SetActorLocation(FVector::ZeroVector);
 }
 
-void UProjectilePoolSubsystem::AddNewSimProjectile(const FSimProjectile_Runtime& NewProjectileSim)
+void UProjectilePoolSubsystem::AddNewSimProjectile(const FSimMunition_Runtime& NewProjectileSim)
 {
 	SimulatedProjectiles.Add(NewProjectileSim);
 }
@@ -116,7 +116,7 @@ void UProjectilePoolSubsystem::UpdateSimulatedProjectiles(float DeltaSeconds)
 
 	for (int32 i = SimulatedProjectiles.Num() - 1; i >= 0; i--)
 	{
-		FSimProjectile_Runtime& Sim = SimulatedProjectiles[i];
+		FSimMunition_Runtime& Sim = SimulatedProjectiles[i];
 
 		NewVelocity = CalculateDrop(Sim.CurrentVelocity, Sim.GravityScale, DeltaSeconds);
 		NewLocation = Sim.CurrentLocation + (NewVelocity * DeltaSeconds);
@@ -129,9 +129,9 @@ void UProjectilePoolSubsystem::UpdateSimulatedProjectiles(float DeltaSeconds)
 			Sim.CurrentLocation = NewLocation;
 			Sim.CurrentVelocity = NewVelocity;
 
-			if (Sim.ProjectileMesh.IsValid())
+			if (Sim.MunitionMesh.IsValid())
 			{
-				Sim.ProjectileMesh->SetActorLocation(NewLocation);
+				Sim.MunitionMesh->SetActorLocation(NewLocation);
 			}
 			DrawDebugLine(GetWorld(), Sim.CurrentLocation, NewLocation, FColor::Red, true, 30.f, 0, 1.f);
 		}
@@ -142,13 +142,13 @@ void UProjectilePoolSubsystem::UpdateSimulatedProjectiles(float DeltaSeconds)
 	}
 }
 
-void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimProjectile_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 index)
+void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 index)
 {
 	DrawDebugLine(GetWorld(), SimProjectile.CurrentLocation, NewLocation, FColor::Yellow, false, 30.f, 0, 1.f);
 	
 	if (Hit.GetActor() != nullptr)
 	{
-		for (AActor* IgnoredActor : SimProjectile.BaseProjectileState.IgnoredActors)
+		for (AActor* IgnoredActor : SimProjectile.BaseMunitionState.IgnoredActors)
 		{
 			if (Hit.GetActor() == IgnoredActor)
 			{
@@ -158,11 +158,11 @@ void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimProjectile_Runtime& Si
 		}
 	}
 
-	UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), SimProjectile.BaseProjectileState, SimProjectile.CurrentLocation, Hit);
+	UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), SimProjectile.BaseMunitionState, SimProjectile.CurrentLocation, Hit);
 	
-	UE_LOG(LogTemp, Warning, TEXT("Projectile Hit: %s"), *SimProjectile.BaseProjectileState.MunitionID.ToString());
+	UE_LOG(LogTemp, Warning, TEXT("Projectile Hit: %s"), *SimProjectile.BaseMunitionState.MunitionID.ToString());
 	
-	TSoftObjectPtr<UNiagaraSystem> ImpactVFX = UBS2FunctionLibrary::GetDataSubsystem(this)->GetProjectileDataRow(SimProjectile.BaseProjectileState.MunitionID)->MunitionVisualData.ImpactVFX;
+	TSoftObjectPtr<UNiagaraSystem> ImpactVFX = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(SimProjectile.BaseMunitionState.MunitionID)->MunitionVisualData.ImpactVFX;
 	if (!ImpactVFX.IsNull())
 	{
 		ImpactVFX.LoadSynchronous();

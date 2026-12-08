@@ -6,7 +6,7 @@
 class UProjectilePoolSubsystem;
 struct FBaseWeaponData;
 struct FWeapon_Runtime;
-struct FSimProjectile_Runtime;
+struct FSimMunition_Runtime;
 
 //BEING DEPRECIATED AND MOVED TO UBS2FunctionLibrary
 

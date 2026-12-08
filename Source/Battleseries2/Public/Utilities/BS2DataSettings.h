@@ -47,7 +47,7 @@ public:
     TSoftObjectPtr<UDataTable> VehicleWeaponDataTableAsset;
 
     UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
-    TSoftObjectPtr<UDataTable> ProjectileDataTableAsset;
+    TSoftObjectPtr<UDataTable> MunitionDataTableAsset;
 
     UPROPERTY(Config, EditAnywhere, Category = "Data Tables")
     TSoftObjectPtr<UDataTable> VehicleAttachmentDataTableAsset;

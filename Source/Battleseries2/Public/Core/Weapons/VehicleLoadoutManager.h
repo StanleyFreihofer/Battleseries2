@@ -20,7 +20,7 @@ class UDataManagerSubsystem;
 class UHUDSubsystem;
 struct FWeapon_Runtime;							//WeaponTypes.h
 struct FEquippedWeaponState;					//WeaponTypes.h
-struct FProjectileData;
+struct FMunitionData;
 struct FWeaponHomingData;
 
 //class for handling all of the weapons equipped on a vehicle

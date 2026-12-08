@@ -25,6 +25,7 @@
 #include "Utilities/I_Anims.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Utilities/HUDSubsystem.h"
 
 ULoadoutManager::ULoadoutManager()
@@ -995,7 +996,7 @@ void ULoadoutManager::FireWeapon()
 	{
 		case EWeaponFireType::Munition:
 		{
-			EMunitionType MunitionType = UBS2FunctionLibrary::GetDataSubsystem(this)->GetProjectileDataRow(StaticWeaponData->WeaponFirePerformanceData.MunitionID)->MunitionType;
+			EMunitionType MunitionType = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(StaticWeaponData->WeaponFirePerformanceData.MunitionID)->MunitionType;
 			switch (MunitionType)
 			{
 				case EMunitionType::SimProjectile:
@@ -1927,6 +1928,7 @@ void ULoadoutManager::DeployGadget()
 		}
 		case EGadgetType::Munition:
 		{
+			TWeakObjectPtr<AProjectile_Base> Munition = UBS2FunctionLibrary::GetProjectileSystem(this)->AcquireProjectileFromPool(GadgetData.ItemID);
 			break;
 		}
 	}

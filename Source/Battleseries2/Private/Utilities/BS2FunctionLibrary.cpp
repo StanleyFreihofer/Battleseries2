@@ -380,12 +380,12 @@ FVector UBS2FunctionLibrary::GetAimDirectionFromMuzzle_BP(FHitResult TraceData, 
 	return GetAimDirectionFromMuzzle(TraceData, MuzzleSocketName, TWeakObjectPtr<USkeletalMeshComponent>(WeaponMesh));
 }
 
-FSimProjectile_Runtime UBS2FunctionLibrary::CreateSimProjectile(FName MunitionID, class APlayerState* InstigatorPlayerState, TArray<AActor*> IgnoredActors, FVector MuzzleLocation, float MuzzleSpeed, float GravityScale, FVector AimDirection, UProjectilePoolSubsystem* ProjectileSubsystem)
+FSimMunition_Runtime UBS2FunctionLibrary::CreateSimProjectile(FName MunitionID, class APlayerState* InstigatorPlayerState, TArray<AActor*> IgnoredActors, FVector MuzzleLocation, float MuzzleSpeed, float GravityScale, FVector AimDirection, UProjectilePoolSubsystem* ProjectileSubsystem)
 {
-	FSimProjectile_Runtime NewSimulatedProjectile = FSimProjectile_Runtime();
-	NewSimulatedProjectile.BaseProjectileState.MunitionID = MunitionID;
-	NewSimulatedProjectile.BaseProjectileState.IgnoredActors = IgnoredActors;
-	NewSimulatedProjectile.BaseProjectileState.FireOrigin = MuzzleLocation;
+	FSimMunition_Runtime NewSimulatedProjectile = FSimMunition_Runtime();
+	NewSimulatedProjectile.BaseMunitionState.MunitionID = MunitionID;
+	NewSimulatedProjectile.BaseMunitionState.IgnoredActors = IgnoredActors;
+	NewSimulatedProjectile.BaseMunitionState.FireOrigin = MuzzleLocation;
 	NewSimulatedProjectile.CurrentLocation = MuzzleLocation;
 	NewSimulatedProjectile.CurrentVelocity = AimDirection * MuzzleSpeed;
 	NewSimulatedProjectile.GravityScale = GravityScale;
@@ -671,7 +671,7 @@ TWeakObjectPtr<AProjectile_Base> UBS2FunctionLibrary::ShootUnmountedProjectileAc
 	}
 	SetupMunitionGuidance(FiredProjectile, HomingCapability, LockOnState, HitResult);
 	FiredProjectile->SetActorTransform(MuzzleTransform);
-	FiredProjectile->FireProjectile(AimDirection);
+	FiredProjectile->FireMunition(AimDirection);
 	
 	return FiredProjectile;
 }
@@ -776,9 +776,9 @@ void UBS2FunctionLibrary::UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioCom
 
 #pragma region CombatFunctions
 
-void UBS2FunctionLibrary::HandleApplyMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
+void UBS2FunctionLibrary::HandleApplyMunitionDamage(UWorld* World, FBaseMunitionState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
 {
-	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(World)->GetProjectileDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
+	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(World)->GetMunitionDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
 	
 	switch (MunitionDamageData.DamageCategory)
 	{
@@ -798,9 +798,9 @@ void UBS2FunctionLibrary::HandleApplyMunitionDamage(UWorld* World, FBaseProjecti
 	}
 }
 
-void UBS2FunctionLibrary::ApplyExplosiveMunitionDamage(UWorld* World, FBaseProjectileState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
+void UBS2FunctionLibrary::ApplyExplosiveMunitionDamage(UWorld* World, FBaseMunitionState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
 {
-	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(World)->GetProjectileDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
+	const FMunitionDamageData& MunitionDamageData = GetDataSubsystem(World)->GetMunitionDataRow(BaseMunitionState.MunitionID)->MunitionDamageData;
 	
 	// 1. gather everything in the outer radius
 	TArray<FOverlapResult> Overlaps;
