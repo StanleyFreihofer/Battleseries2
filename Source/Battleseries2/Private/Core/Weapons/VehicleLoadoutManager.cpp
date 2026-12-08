@@ -1113,7 +1113,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleShootProjectileAc
 			//pull from pool/spawn
 			FVector& AimDirection = SeatWeaponSystem.SeatWeaponSystemState.EquippedWeaponState.RaycastData.MuzzleAimDirections[MuzzleIndex];
 			FTransform MuzzleTransform = GetMuzzleTransform(VehicleWeaponState, SeatWeaponSystem, MuzzleIndex);
-			FiredProjectile = UBS2FunctionLibrary::ShootUnmountedProjectileActor(Cast<APawn>(GetOwner()), {GetOwner()}, AimDirection, MuzzleTransform, StaticWeaponData.WeaponFirePerformance.MunitionID, StaticWeaponData.WeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
+			FiredProjectile = UBS2FunctionLibrary::ShootUnmountedMunitionActor(Cast<APawn>(GetOwner()), {GetOwner()}, AimDirection, MuzzleTransform, StaticWeaponData.WeaponFirePerformance.MunitionID, StaticWeaponData.WeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
 			
 			VehicleWeapon.VehicleWeaponState.BaseWeaponRuntimeData.InFlightProjectiles.Add(FiredProjectile);
 		}

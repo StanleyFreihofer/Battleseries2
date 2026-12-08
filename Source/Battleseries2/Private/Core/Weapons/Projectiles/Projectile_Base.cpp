@@ -20,8 +20,8 @@ AProjectile_Base::AProjectile_Base()
 	MunitionMeshComponent->SetNotifyRigidBodyCollision(true);
 	ProjectileMovementComponent->bRotationFollowsVelocity = true;
 	ProjectileMovementComponent->bInitialVelocityInLocalSpace = true;
-	MunitionMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-	MunitionMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	//MunitionMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+	//MunitionMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 }
 
@@ -123,15 +123,15 @@ void AProjectile_Base::FireMunition(FVector AimDirection)
 
 	ProjectileState.BaseMunitionState.FireOrigin = AimDirection;
 
+	//GetWorldTimerManager().SetTimer(CollisionTimerHandle, this, &AProjectile_Base::EnableCollision, .01f, false);
+	EnableCollision();
+	if (ProjectileData->ActorMunitionData.MunitionFlightPlan.Num() == 0)	{	return;	}
 	StartFlightPlan();
 	UpdateFlightPlan(0);
 }
 
 void AProjectile_Base::StartFlightPlan()
 {
-	//ProjectileMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	//SetActorEnableCollision(true);
-	GetWorldTimerManager().SetTimer(CollisionTimerHandle, this, &AProjectile_Base::EnableCollision, .01f, false);
 	if (MunitionMeshComponent->IsSimulatingPhysics())
 	{
 		MunitionMeshComponent->SetSimulatePhysics(false);
@@ -151,6 +151,7 @@ void AProjectile_Base::EnableCollision()
 
 void AProjectile_Base::UpdateCollisionIgnores(AActor* ActorToIgnore)
 {
+	if (!ActorToIgnore)		{return; }
 	SetOwner(ActorToIgnore);
 	SetInstigator(Cast<APawn>(ActorToIgnore));
 
@@ -193,6 +194,14 @@ void AProjectile_Base::UpdateFlightPlan(int32 FlightStageIndex)
 	ProjectileMovementComponent->InitialSpeed = FlightStage.GuidanceParams.InitialSpeed;
 	ProjectileMovementComponent->MaxSpeed = FlightStage.GuidanceParams.MaxSpeed;
 	ProjectileMovementComponent->ProjectileGravityScale = FlightStage.GuidanceParams.GravityScale;
+	if (FlightStage.ImpactResponse == EImpactResponse::Bounce)
+	{
+		ProjectileMovementComponent->bShouldBounce = true;
+	}
+	else if (ProjectileMovementComponent->bShouldBounce)
+	{
+		ProjectileMovementComponent->bShouldBounce = false;
+	}
 
 	//behavior
 	switch (FlightStage.BehaviorType)
@@ -226,7 +235,12 @@ void AProjectile_Base::UpdateFlightPlan(int32 FlightStageIndex)
 		case EMunitionBehavior::Drop:
 			MunitionMeshComponent->SetSimulatePhysics(true);
 			break;
+		case EMunitionBehavior::Detonate:
+			//manual detonation/finish
+			Detonate(nullptr, FHitResult());
+			return;
 	}
+
 	HandleFlightStageTransition(FlightStage);
 }
 
@@ -381,8 +395,17 @@ void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, U
 		return; // Safety guard: ignore firing entity
 	}
 	
+	switch (ProjectileData->ActorMunitionData.MunitionFlightPlan[ProjectileState.FlightStageIndex].ImpactResponse)
+	{
+		case EImpactResponse::Detonate:
+			Detonate(OtherActor, Hit);
+			break;
+		case EImpactResponse::Bounce:
+			break;
+	}
+	
 	//void UBS2FunctionLibrary::ApplyExplosion(UObject* WorldContext, FName MunitionID, FVector Origin, AController* InstigatorController, AActor* DamageCauser, AActor* DirectHitActor);
-	Detonate(OtherActor, Hit);
+
 }
 
 

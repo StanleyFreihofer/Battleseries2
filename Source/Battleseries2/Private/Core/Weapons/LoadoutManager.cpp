@@ -130,16 +130,6 @@ void ULoadoutManager::Init_GadgetLoadout(TArray<FName> Gadgets)
 void ULoadoutManager::Init_ScopeCamera()
 {
 	Loadout.WeaponSystem.ScopeCamera = UBS2FunctionLibrary::CreateAndAttach2DSCC<UScopeCaptureComponent>(this, nullptr, NAME_None,  UKismetRenderingLibrary::CreateRenderTarget2D(this, 256, 256, RTF_RGBA16f), SCS_SceneColorHDR, true, NAME_None);
-		
-	/**
-	NewObject<UScopeCaptureComponent>(GetOwner());
-	TObjectPtr<USceneCaptureComponent2D>& ScopeCamera = Loadout.WeaponSystem.ScopeCamera;
-	ScopeCamera->RegisterComponent();
-	ScopeCamera->TextureTarget = UKismetRenderingLibrary::CreateRenderTarget2D(this, 256, 256, RTF_RGBA16f);
-	//ScopeCamera->HideActorComponents(GetOwner(), true);
-	ScopeCamera->bCaptureEveryFrame = true;
-	ScopeCamera->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
-	**/
 	UpdateScope(0);
 }
 
@@ -756,6 +746,7 @@ FTimerDelegate ULoadoutManager::MakeLockOnTimerDelegate(int32 WeaponIndex, bool 
 
 void ULoadoutManager::HandleStartFire()
 {
+	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 
  	if (!CurrentWeapon.canFire)
@@ -890,7 +881,7 @@ void ULoadoutManager::HandleShootProjectileActor()
 	{
 		FVector& AimDirection = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.MuzzleAimDirections[0];
 		FTransform MuzzleTransform = UBS2FunctionLibrary::GetMuzzleTransform(FName("Muzzle"), GetCurrentInfantryWeaponState_FP().WeaponMesh);
-		UBS2FunctionLibrary::ShootUnmountedProjectileActor(Cast<APawn>(GetOwner()), {GetOwner()}, AimDirection, MuzzleTransform, StaticWeaponData.WeaponFirePerformanceData.MunitionID, StaticWeaponData.WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
+		UBS2FunctionLibrary::ShootUnmountedMunitionActor(Cast<APawn>(GetOwner()), {GetOwner()}, AimDirection, MuzzleTransform, StaticWeaponData.WeaponFirePerformanceData.MunitionID, StaticWeaponData.WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
 	}
 }
 
@@ -1087,6 +1078,7 @@ void ULoadoutManager::HandleAmmoDepletion()
 
 void ULoadoutManager::ReloadWeapon()
 {
+	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
 	int32 WeaponIndex = GetCII();
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 	const FInfantryWeaponData* StaticWeaponData = GetCurrentWeaponStaticData();
@@ -1258,6 +1250,7 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 	}
 	
 	// NOW that OldItemType is resolved, get the TRUE resolved index 
+	NewItemIndex = (NewItemType == ECharacterItemType::Weapon) ? GetWeaponIndexForSlot(NewLoadoutSlot) : GetGadgetIndexForSlot(NewLoadoutSlot);
 	Loadout.PreviousItemIndex = (OldItemType == ECharacterItemType::Weapon) ? GetWeaponIndexForSlot(OldLoadoutSlot) : GetGadgetIndexForSlot(OldLoadoutSlot);
 	
 	switch (NewItemType)
@@ -1272,7 +1265,7 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 	
 	if (NewItemType == ECharacterItemType::Gadget)
 	{
-		if (Loadout.Gadgets[NewItemIndex].CurrentInventory == 0)
+		if (Loadout.Gadgets[NewItemIndex].CurrentInventory == 0 && Loadout.Gadgets[NewItemIndex].ActivePlacedInstances.Num() == 0)
 		{
 			return;
 		}
@@ -1517,6 +1510,7 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 
 void ULoadoutManager::ToggleFireMode()
 {
+	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
 	FWeaponStats_Runtime& CurrentWeaponStats = GetCurrentWeaponStats();
 	FWeaponFireModeData& CurrentFireModeData = CurrentWeaponStats.FireModeData;
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
@@ -1819,6 +1813,7 @@ void ULoadoutManager::HandleDeployGadgetInput()
 	
 	switch (GadgetData.GadgetType)
 	{
+		case EGadgetType::Munition:
 		case EGadgetType::Gadget:
 			StartDeployGadget();
 			break;
@@ -1861,7 +1856,7 @@ void ULoadoutManager::StartDeployGadget()
 {
 	if (GetCategoryForSlot(Loadout.CurrentSlot) != ECharacterItemType::Gadget)	{ return;}
 	int32 GadgetIndex = GetCII();
-	if (GetActualGadgetItemType(GadgetIndex) == ECharacterItemType::Weapon)	{  return; }
+	if (!Loadout.Gadgets.IsValidIndex(GadgetIndex)) { return; }   // INDEX_NONE when the slot is really a weapon//if (GetActualGadgetItemType(GadgetIndex) == ECharacterItemType::Weapon)	{  return; }
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
 	if (GadgetData.GadgetType == EGadgetType::Vehicle && !GadgetState.ActivePlacedInstances.IsEmpty())	{return;}		//if this gadget is a vehicle & there's 1 deployed, dont deploy another
@@ -1928,7 +1923,11 @@ void ULoadoutManager::DeployGadget()
 		}
 		case EGadgetType::Munition:
 		{
-			TWeakObjectPtr<AProjectile_Base> Munition = UBS2FunctionLibrary::GetProjectileSystem(this)->AcquireProjectileFromPool(GadgetData.ItemID);
+			//DeployMunitionGadget()
+			const FVector AimDir = GetOwnerCharacter()->GetControlRotation().Vector();   // includes pitch, unlike GetActorRotation
+			const FTransform Spawn(AimDir.Rotation(), GetOwnerCharacter()->GetPawnViewLocation() + AimDir * 50.f);
+			TWeakObjectPtr<AProjectile_Base> Munition = UBS2FunctionLibrary::ShootUnmountedMunitionActor(GetOwnerCharacter(), { GetOwner() }, AimDir, Spawn, GadgetData.ItemID, EHomingCapability::NoHoming, FLockOnState(), FHitResult());
+			NewGadget = Munition.Get();
 			break;
 		}
 	}
@@ -2055,8 +2054,13 @@ int32 ULoadoutManager::GetWeaponIndexForSlot(ELoadoutSlot LoadoutSlot)
 int32 ULoadoutManager::GetGadgetIndexForSlot(ELoadoutSlot LoadoutSlot)
 {
 	int32 SlotPosition = GetArrayIndex(LoadoutSlot);
-	const FResolvedGadgetSlot& ResolvedGadgetSlot = Loadout.ResolvedGadgetSlots[SlotPosition];
-	return (ResolvedGadgetSlot.ActualType == ECharacterItemType::Gadget) ? ResolvedGadgetSlot.ResolvedArrayIndex : INDEX_NONE;
+	if (Loadout.ResolvedGadgetSlots.IsValidIndex(SlotPosition))
+	{
+		const FResolvedGadgetSlot& ResolvedGadgetSlot = Loadout.ResolvedGadgetSlots[SlotPosition];
+		return (ResolvedGadgetSlot.ActualType == ECharacterItemType::Gadget) ? ResolvedGadgetSlot.ResolvedArrayIndex : INDEX_NONE;
+	}
+
+	return INDEX_NONE;
 }
 
 ECharacterItemType ULoadoutManager::GetActualGadgetItemType(int32 RawGadgetSlotIndex)

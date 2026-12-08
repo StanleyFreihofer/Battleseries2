@@ -89,13 +89,16 @@ struct FMunitionFlightStage
 	// --- BEHAVIOR ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guidance", meta = (ToolTip = "The algorithm to use (Ballistic, Homing, WireGuided, etc.)"))
 	EMunitionBehavior BehaviorType = EMunitionBehavior::BallisticTrajectory;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "what the projectile does when it hits something during this stage"))
+	EImpactResponse ImpactResponse = EImpactResponse::Detonate;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guidance")
-	FFlightParameters GuidanceParams = FFlightParameters(); // e.g., Thrust duration, Turn Rate, Max Speed
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guidance", meta = (ToolTip = "e.g., Thrust duration, Turn Rate, Max Speed"))
+	FFlightParameters GuidanceParams = FFlightParameters(); 
 
 	// --- PRIMARY TRANSITION ---
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transition")
-	ETransitionCondition PrimaryTransitionCondition = ETransitionCondition(); // When to move to the next stage
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transition", meta = (ToolTip = "under what conditions/when to move to the next stage"))
+	ETransitionCondition PrimaryTransitionCondition = ETransitionCondition(); 
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transition")
 	float RequiredValue = 0.0f; // e.g., 5.0 seconds, 100 meters, 0.8 lock quality
@@ -129,7 +132,7 @@ struct FBaseMunitionDamageData
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "weapons 'raw' damage without any falloff"))
-	float BaseDamage = 0.0f;				//depreciate (damage should be soley determined by damage curve, if no drop off flat curve as this just adds additional unecessary complexity????
+	float BaseDamage = 0.0f;			
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TMap<EArmorType, float> ArmorDamageMultipliers;

@@ -35,6 +35,7 @@ enum class EMunitionLimit : uint8
 	LimitedRange			UMETA(DisplayName = "Limited Range")
 };
 
+/**
 UENUM(BlueprintType)
 enum class EDetonationType : uint8
 {
@@ -42,6 +43,7 @@ enum class EDetonationType : uint8
 	Airbust								UMETA(DisplayName = "Airburst"),
 	Delay								UMETA(DisplayName = "Delay")
 };
+**/
 
 UENUM(BlueprintType)				//(What CAUSES the munition to change stage)
 enum class ETransitionCondition : uint8
@@ -63,6 +65,14 @@ enum class EContingencyType : uint8
 	MaxLifeSpanExceeded			UMETA(DisplayName = "Life Span Exceeded")
 };
 
+UENUM(BlueprintType)		// what happens when the munition hits something during this stage
+enum class EImpactResponse : uint8
+{
+	Detonate     UMETA(DisplayName = "Detonate"),
+	Bounce       UMETA(DisplayName = "Bounce"),
+	Stick        UMETA(DisplayName = "Stick"),
+};
+
 UENUM(BlueprintType)							//what the munition does
 enum class EMunitionBehavior : uint8
 {
@@ -73,6 +83,7 @@ enum class EMunitionBehavior : uint8
 	AutoGuideToPoint			UMETA(DisplayName = "Auto Guide to Point", ToolTip = "Guides to a point via auto/self-guidance"),
 	FullControl					UMETA(DisplayName = "Player Controlled"),
 	Drop						UMETA(DisplayName = "Drop", ToolTip = "Dumb drop, uses sim physics on projectile mesh, projectile movement comp turned off"),
+	Detonate					UMETA(DisplayName = "Detonate/Finish")
 	
 	//stick
 	//bounce?
