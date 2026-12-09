@@ -55,7 +55,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void CharacterExitSeat(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
-	FVector CalculateSafeExitLocation(AActor* Vehicle);
+	FVector CalculateSafeExitLocation(AVehicle_Base* Vehicle);
 	
 	UFUNCTION(BlueprintCallable)
 	void AttemptChangeSeat();

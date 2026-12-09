@@ -19,6 +19,7 @@
 #include "Save/SaveSubsystem.h"
 #include "Utilities/GameInstance_Base.h"
 #include "Utilities/DataManagerSubsystem.h"
+#include "Utilities//BS2DataSettings.h"
 #include "Utilities/ProjectilePoolSubsystem.h"
 #include "Utilities/BS2FunctionLibrary.h"
 #include "Utilities/HUDSubsystem.h"
@@ -49,7 +50,7 @@ AVehicle_Base::AVehicle_Base()
 	ChaosVehicleMovement->bAutoActivate = false;	
 	ChaosVehicleMovement->SetUpdatedComponent(VehicleMeshComponent);
 	InteractionWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("Interaction Widget"));
-	VehicleLoadoutManager = CreateDefaultSubobject<UVehicleLoadoutManager>(TEXT("Vehicle Weapon Logic Component"));
+	VehicleLoadoutManager = CreateDefaultSubobject<UVehicleLoadoutManager>(TEXT("Vehicle Loadout Manager"));
 	VehicleHealthComponent = CreateDefaultSubobject<UVehicleHealthComponent>("Vehicle Health Component");
 	SpawnComponent = CreateDefaultSubobject<USpawnComponent>(TEXT("Spawn Component"));
 	SpawnComponent->SetupAttachment(GetRootComponent());
@@ -61,6 +62,15 @@ AVehicle_Base::AVehicle_Base()
 void AVehicle_Base::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	
+	if (VehicleStartingData.VehicleID.IsNone()) { return; }
+	ChaosVehicleMovement->SetAutoActivate(true);
+	const FVehicleData* VData = UBS2DataSettings::GetDataTableRow<FVehicleData>(UBS2DataSettings::Get()->VehicleDataTableAsset, VehicleStartingData.VehicleID);
+	if (!VData) { return; }
+	if (USkeletalMesh* Mesh = VData->Vehicle_Mesh.LoadSynchronous())
+	{
+		Init_VehicleMesh(Mesh);
+	}
 }
 
 // Called when the game starts or when spawned

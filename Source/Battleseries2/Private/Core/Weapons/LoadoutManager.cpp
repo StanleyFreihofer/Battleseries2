@@ -240,7 +240,9 @@ void ULoadoutManager::Init_Gadget(FName GadgetID, int32 GadgetIndex)
 void ULoadoutManager::Init_GadgetMesh(TWeakObjectPtr<UStaticMeshComponent>& HeldGadgetMesh)
 {
 	TWeakObjectPtr<UStaticMeshComponent> NewGadgetMesh = NewObject<UStaticMeshComponent>(GetOwner());
+	//NewGadgetMesh->SetCollisionProfileName(TEXT("NoCollision"));
 	NewGadgetMesh->RegisterComponent();
+	NewGadgetMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);  
 	HeldGadgetMesh = NewGadgetMesh;
 }
 

@@ -154,7 +154,7 @@ void UCharacterVehicleManager::CharacterExitVehicle()
 
 	GetOwnerCharacter()->ManageIMC(nullptr, UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultGameplayIMC.Get(), 1);
 
-	if (GetOwnerCharacter()->LoadoutManager->GetIsCurrentSlotActuallyWeapon() && GetOwnerCharacter()->IsLocalHuman())
+	if (GetOwnerCharacter()->IsLocalHuman())
 	{
 		ExitVehicle_LocalPlayer();
 	}
@@ -165,19 +165,25 @@ void UCharacterVehicleManager::CharacterExitVehicle()
 void UCharacterVehicleManager::ExitVehicle_LocalPlayer()
 {
 	GetCurrentVehicle()->VehicleHealthComponent->OnVehicleHealthChanged.RemoveDynamic(this, &UCharacterVehicleManager::OnVehicleHealthChanged);
-	FWeaponState& CurrentWeapon = *GetOwnerCharacter()->LoadoutManager->GetCurrentWeaponBaseState();
-	UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
-	UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CRACount(CurrentWeapon.CurrentReserveAmmo);
-	UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_VehicleStatusVisibility(true);
+	if (GetOwnerCharacter()->LoadoutManager->GetIsCurrentSlotActuallyWeapon())
+	{
+		FWeaponState& CurrentWeapon = *GetOwnerCharacter()->LoadoutManager->GetCurrentWeaponBaseState();
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CRACount(CurrentWeapon.CurrentReserveAmmo);
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_VehicleStatusVisibility(true);
+	}
 }
 
 void UCharacterVehicleManager::PhysicallyExitVehicle()
 {
 	ACharacter_Base* Character = GetOwnerCharacter();
-	Character->DetachFromActor(FDetachmentTransformRules::KeepRelativeTransform);
+	//Character->DetachFromActor(FDetachmentTransformRules::KeepRelativeTransform);
+	Character->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 
-	FVector ExitLocation = CalculateSafeExitLocation(GetCurrentVehicle());
-	Character->SetActorLocation(ExitLocation);
+	const FVector ExitLocation = CalculateSafeExitLocation(GetCurrentVehicle());
+	const FRotator ExitRot(0.f, Character->GetControlRotation().Yaw, 0.f);
+	Character->SetActorLocationAndRotation(ExitLocation, ExitRot, false, nullptr, ETeleportType::TeleportPhysics);
+
 
 	//Character->HandleUpdateStance(ECharacterStance::Standing);
 	Character->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
@@ -325,45 +331,76 @@ void UCharacterVehicleManager::CharacterExitSeat(int32 SeatIndex)
 	GetOwnerCharacter()->ManageIMC(GetCurrentVehicle()->VehicleTypeDefintion->SeatDefinitions[SeatIndex].InputMappingContext, nullptr, 0);
 }
 
-FVector UCharacterVehicleManager::CalculateSafeExitLocation(AActor* Vehicle)
+FVector UCharacterVehicleManager::CalculateSafeExitLocation(AVehicle_Base* Vehicle)
 {
-	// Define exit points relative to the vehicle (Right, Left, Back)
-	TArray<FVector> ExitOffsets;
-	ExitOffsets.Add(FVector(0, 250, 50));   // Right
-	ExitOffsets.Add(FVector(0, -250, 50));  // Left
-	ExitOffsets.Add(FVector(-300, 0, 50));  // Back
+	ACharacter_Base* Character = GetOwnerCharacter();
+	UCapsuleComponent* Capsule = Character->GetCapsuleComponent();
+	const FCollisionShape Shape = Capsule->GetCollisionShape();
+	const float HalfH = Capsule->GetScaledCapsuleHalfHeight();
+	const float Gap = 10.f;
 
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(Vehicle);
-	Params.AddIgnoredActor(GetOwner());
+	UPrimitiveComponent* Hull = Vehicle->VehicleMeshComponent;
 
-	// Use the actual capsule shape for the sweep
-	FCollisionShape GraduationCapsule = GetOwnerCharacter()->GetCapsuleComponent()->GetCollisionShape();
-	FVector VehicleLoc = Vehicle->GetActorLocation();
+	const FVector VehLoc = Vehicle->GetActorLocation();
+	const float SeatZ = Character->GetActorLocation().Z;
+	const FRotator YawOnly(0.f, Vehicle->GetActorRotation().Yaw, 0.f);
+	const FVector Fwd = YawOnly.Vector();
+	const FVector Right = FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y);
+	const FVector Dirs[] = { Right, -Right, -Fwd, Fwd };
 
-	for (const FVector& Offset : ExitOffsets)
+	FCollisionQueryParams GroundParams(SCENE_QUERY_STAT(ExitGround), false, Character);
+	GroundParams.AddIgnoredActor(Vehicle);
+	FCollisionQueryParams FitParams(SCENE_QUERY_STAT(ExitFit), false, Character);
+
+	// sweep a capsule from far out toward the vehicle at height Z; returns the spot just off the hull
+	auto HullEdgeAt = [&](const FVector& Dir, float Z, FVector& Out) -> bool
 	{
-		FVector TargetLocation = Vehicle->GetActorTransform().TransformPosition(Offset);
-
-		// Ensure the exit point is on the ground (Project down)
-		FHitResult GroundHit;
-		FVector GroundCheckStart = TargetLocation + FVector(0, 0, 100);
-		FVector GroundCheckEnd = TargetLocation - FVector(0, 0, 500);
-
-		if (GetWorld()->LineTraceSingleByChannel(GroundHit, GroundCheckStart, GroundCheckEnd, ECC_WorldStatic, Params))
+		const FVector Center(VehLoc.X, VehLoc.Y, Z);
+		FHitResult HullHit;
+		if (Hull->SweepComponent(HullHit, Center + Dir * 1500.f, Center, FQuat::Identity, Shape))
 		{
-			TargetLocation = GroundHit.ImpactPoint + FVector(0, 0, GraduationCapsule.GetCapsuleHalfHeight());
+			Out = HullHit.Location + Dir * Gap;
+			return true;
+		}
+		return false;
+	};
+
+	for (const FVector& Dir : Dirs)
+	{
+		// pass 1: at seat height, just to find where the ground is next to the vehicle
+		FVector Rough;
+		if (!HullEdgeAt(Dir, SeatZ, Rough))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Exit] %s: hull sweep missed at seat height"), *Dir.ToString());
+			continue;
 		}
 
-		// Final check: Does the capsule actually fit here without overlapping?
-		if (!GetWorld()->OverlapBlockingTestByChannel(TargetLocation, FQuat::Identity, ECC_Pawn, GraduationCapsule, Params))
+		FHitResult Ground;
+		if (!GetWorld()->LineTraceSingleByChannel(Ground, Rough + FVector(0, 0, HalfH), Rough - FVector(0, 0, 1000.f), ECC_Visibility, GroundParams))
 		{
-			return TargetLocation;
+			if (!GetWorld()->OverlapBlockingTestByChannel(Rough, FQuat::Identity, ECC_Pawn, Shape, FitParams)) { return Rough; } // airborne
+			continue;
 		}
+		const float StandZ = Ground.ImpactPoint.Z + HalfH + 2.f;
+
+		// pass 2: measure the hull again at standing height (wheels/tracks/skirts stick out further down here)
+		FVector Candidate;
+		if (!HullEdgeAt(Dir, StandZ, Candidate))
+		{
+			Candidate = FVector(Rough.X, Rough.Y, StandZ);   // no hull at foot level (e.g. under a heli body): pass-1 spot is fine
+		}
+
+		if (!GetWorld()->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Pawn, Shape, FitParams))
+		{
+			return Candidate;
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[Exit] %s: blocked at standing height"), *Dir.ToString());
 	}
 
-	// Fallback: If all else fails, try a point slightly further away or above
-	return Vehicle->GetActorLocation() + (Vehicle->GetActorUpVector() * 250.0f);
+	UE_LOG(LogTemp, Warning, TEXT("[Exit] all sides failed, using roof"));
+	FVector Origin, Extent;
+	Vehicle->GetActorBounds(true, Origin, Extent);
+	return FVector(Origin.X, Origin.Y, Origin.Z + Extent.Z + HalfH + 20.f);
 }
 
 void UCharacterVehicleManager::AttemptChangeSeat()

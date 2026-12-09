@@ -30,6 +30,7 @@ void UVehicleHealthComponent::HandleVehicleDestroyed()
 {
 	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = OwnerDataAccessor->GetMesh();
 	TObjectPtr<UStaticMesh> DestroyedMesh = UBS2FunctionLibrary::GetDataSubsystem(GetOwner())->GetVehicleDataRow(OwnerDataAccessor->GetVehicleID())->DestroyedMesh.LoadSynchronous();
+	if (!DestroyedMesh.Get())	{return; }
 	UMaterialInterface* DestroyedMaterial = DestroyedMesh->GetMaterial(0);   
 	if (VehicleHealthState.DestroyedMesh.Get())		{return;}
 	VehicleHealthState.DestroyedMesh = NewObject<UStaticMeshComponent>(this);
