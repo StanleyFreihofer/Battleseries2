@@ -14,6 +14,7 @@
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class AProjectile_Base;
+class AVehicle_Base;
 struct FPlayerLoadoutConfig_Class;
 struct FWeaponAnimData_ArmsReload;
 
@@ -332,7 +333,11 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		UFUNCTION(BlueprintCallable)
 		void StartDeployGadget();
 		UFUNCTION(BlueprintCallable)
-		void DeployGadget();
+		void DeployGadgetType();
+		UFUNCTION(BlueprintCallable)
+		AGadget_Base* DeployGadget(FName GadgetID, float ThrowForce);
+		TObjectPtr<AVehicle_Base> DeployVehicleGadget(FName VehicleID, FGadgetState& GadgetState);
+	
 		UFUNCTION(BlueprintCallable)
 		void UseGadget();
 		UFUNCTION()

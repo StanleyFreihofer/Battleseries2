@@ -31,11 +31,12 @@ public:
 	UProjectileMovementComponent* ProjectileMovementComponent;
 
 
-	const FMunitionData* ProjectileData;
-
-	//STATE
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FMunitionProjectile_Runtime ProjectileState;
+	const FMunitionData* MunitionData;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	FMunitionProjectile_Runtime MunitionState;
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	FHitResult StuckHit = FHitResult();
 
 
 
@@ -46,7 +47,7 @@ public:
 	void Init_MunitionData();
 
 	UFUNCTION(BlueprintCallable)
-	void Init_Projectile();
+	void Init_Munition();
 
 	UFUNCTION(BlueprintCallable)
 	void Init_MunitionMesh(UStaticMesh* LoadedProjectileMesh);
@@ -95,8 +96,13 @@ public:
 	void StartGPSGuidance();
 	UFUNCTION(BlueprintCallable)
 	void Detonate(AActor* OtherActor, const FHitResult& Hit);
+	UFUNCTION(BlueprintCallable)
+	void RemoteDetonate();
 	UFUNCTION()
 	void OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+	
+	UFUNCTION(BlueprintCallable, BlueprintPure)
+	const FMunitionFlightStage& GetCurrentFlightStage();
 
 
 protected:
@@ -104,7 +110,6 @@ protected:
 
 	FTimerHandle StageTimerHandle;
 	FTimerHandle ManualGuidanceTimerHandle;
-	FTimerHandle CollisionTimerHandle;
 
 };
 

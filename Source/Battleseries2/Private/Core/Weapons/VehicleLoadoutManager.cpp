@@ -272,7 +272,7 @@ void UVehicleLoadoutManager::MountProjectiles(int32 SeatIndex, int32 WeaponIndex
 		FName SocketName = FName(*SocketNameString);
 
 		FTransform SocketTransform = VehicleMeshComponent->GetSocketTransform(SocketName, RTS_World);	//transform offset is data (is that needed?)
-		TWeakObjectPtr<AProjectile_Base> NewProjectile = UBS2FunctionLibrary::GetProjectileSystem(this)->AcquireProjectileFromPool(MunitionID);
+		TWeakObjectPtr<AProjectile_Base> NewProjectile = UBS2FunctionLibrary::GetProjectileSystem(this)->AcquireMunitionFromPool(MunitionID);
 		NewProjectile->SetPreflightContext(VehicleMeshComponent, SocketName);
 		//OwnerDataAccessor->GetVehicle().MoveIgnoreActorAdd(NewProjectile.Get());
 		SeatWeaponToFill.VehicleWeaponState.CurrentMountedProjectiles.Add(NewProjectile);
@@ -462,7 +462,7 @@ void UVehicleLoadoutManager::ClearWeaponSlotFromSeat(int32 SeatIndex, int32 Weap
 		for (int32 i = 0; i < WeaponSlotToClear.VehicleWeaponState.CurrentMountedProjectiles.Num(); i++)
 		{
 			TWeakObjectPtr<AProjectile_Base> Projectile = WeaponSlotToClear.VehicleWeaponState.CurrentMountedProjectiles[i];
-			UBS2FunctionLibrary::GetProjectileSystem(this)->ReturnProjectileToPool(WeaponSlotToClear.VehicleWeaponState.CurrentMountedProjectiles[i]);
+			UBS2FunctionLibrary::GetProjectileSystem(this)->ReturnMunitionToPool(WeaponSlotToClear.VehicleWeaponState.CurrentMountedProjectiles[i]);
 			WeaponSlotToClear.VehicleWeaponState.CurrentMountedProjectiles[i]->SetPreflightContext(nullptr, FName());
 			WeaponSlotToClear.VehicleWeaponState.CurrentMountedProjectiles[i] = nullptr;
 		}

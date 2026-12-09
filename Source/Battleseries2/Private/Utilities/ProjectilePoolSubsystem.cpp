@@ -28,7 +28,9 @@ TStatId UProjectilePoolSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UProjectilePoolSubsystem, STATGROUP_Tickables);
 }
 
-void UProjectilePoolSubsystem::SpawnPoolofProjectile(FName MunitionID, int32 PoolSize)
+#pragma region ObjectMunitionPool
+
+void UProjectilePoolSubsystem::SpawnPoolofMunition(FName MunitionID, int32 PoolSize)
 {
 	FProjectilePoolEntry PoolEntry;
 
@@ -54,7 +56,7 @@ void UProjectilePoolSubsystem::SpawnPoolofProjectile(FName MunitionID, int32 Poo
 	ProjectileObjectPools.Add(MunitionID, PoolEntry);
 }
 
-TWeakObjectPtr<AProjectile_Base> UProjectilePoolSubsystem::AcquireProjectileFromPool(FName MunitionID)
+TWeakObjectPtr<AProjectile_Base> UProjectilePoolSubsystem::AcquireMunitionFromPool(FName MunitionID)
 {
 	if (!ProjectileObjectPools.Contains(MunitionID))
 	{
@@ -83,26 +85,31 @@ TWeakObjectPtr<AProjectile_Base> UProjectilePoolSubsystem::AcquireProjectileFrom
 	return NewProjectile; 
 }
 
-void UProjectilePoolSubsystem::ReturnProjectileToPool(TWeakObjectPtr<AProjectile_Base> Projectile)
+void UProjectilePoolSubsystem::ReturnMunitionToPool(TWeakObjectPtr<AProjectile_Base> Projectile)
 {
 	//attach or Detach based on runtime context
-	if (Projectile->ProjectileState.PreFlightContext.AttachedComponent || Projectile->GetParentComponent() != nullptr)
+	if (Projectile->MunitionState.PreFlightContext.AttachedComponent || Projectile->GetParentComponent() != nullptr)
 	{   
 		UE_LOG(LogTemp, Warning, TEXT("[ProjectilePoolSubsystem::ReturnProjectileToPool] DetachFromActor"));
 		Projectile->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	}
 
+	Projectile->StuckHit = FHitResult();
 	Projectile->SetActorHiddenInGame(true);
 	Projectile->SetActorTickEnabled(false);
 	Projectile->ProjectileMovementComponent->SetComponentTickEnabled(false);
 	Projectile->ClearFirer();
 	Projectile->SetMunitionCollision(false);
 
-	FName& MunitionID = Projectile->ProjectileState.BaseMunitionState.MunitionID;
+	FName& MunitionID = Projectile->MunitionState.BaseMunitionState.MunitionID;
 	ProjectileObjectPools.FindOrAdd(MunitionID).PooledProjectiles.Add(Projectile);
 
 	Projectile->SetActorLocation(FVector::ZeroVector);
 }
+
+#pragma endregion
+
+#pragma region SimMunitions
 
 void UProjectilePoolSubsystem::AddNewSimProjectile(const FSimMunition_Runtime& NewProjectileSim)
 {
@@ -177,8 +184,11 @@ void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimMunition_Runtime& SimP
 	SimulatedProjectiles.RemoveAt(index);
 }
 
+#pragma endregion
+
 FVector UProjectilePoolSubsystem::CalculateDrop(FVector Velocity, float Gravity, float DeltaSeconds)
 {
+	//move to function library
 	FVector NewVelocity;
 	NewVelocity = FVector(Velocity.X, Velocity.Y, Gravity * DeltaSeconds + Velocity.Z);
 	return NewVelocity;

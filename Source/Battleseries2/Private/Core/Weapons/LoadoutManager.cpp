@@ -1869,7 +1869,7 @@ void ULoadoutManager::StartDeployGadget()
 	
 	if (!AnimData.DeployGadget.Get())
 	{
-		DeployGadget();   // no anim authored for this gadget — deploy immediately instead of hanging on a montage that'll never play
+		DeployGadgetType();   // no anim authored for this gadget — deploy immediately instead of hanging on a montage that'll never play
 		return;
 	}
 	
@@ -1880,10 +1880,10 @@ void ULoadoutManager::StartDeployGadget()
 
 void ULoadoutManager::OnStartDeployGadget_BlendOut(UAnimMontage* Montage, bool bInterrupted)
 {
-	DeployGadget();
+	DeployGadgetType();
 }
 
-void ULoadoutManager::DeployGadget()
+void ULoadoutManager::DeployGadgetType()
 {
 	//this gadget is NOT a weapon 
 	//this is to place/deploy instances of the gadget (place c4, throw down crate, etc)
@@ -1898,35 +1898,18 @@ void ULoadoutManager::DeployGadget()
 	switch (GadgetData.GadgetType)
 	{
 		case EGadgetType::Gadget:
-		{
-			FVector SpawnLocation = GetOwner()->GetActorLocation() + GetOwner()->GetActorForwardVector() * 50.f;
-			FTransform SpawnTransform(GetOwner()->GetActorRotation(), SpawnLocation);
-			AGadget_Base* NewGadgetActor = GetWorld()->SpawnActorDeferred<AGadget_Base>(AGadget_Base::StaticClass(), SpawnTransform, GetOwner(), GetOwnerCharacter(), ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-			NewGadgetActor->GadgetInstanceStartingData.GadgetID = GadgetState.GadgetID;
-			NewGadgetActor->FinishSpawning(SpawnTransform);
-			NewGadgetActor->GadgetMeshComponent->SetSimulatePhysics(true);
-			NewGadgetActor->GadgetMeshComponent->AddImpulse(GetOwnerCharacter()->GetActorRotation().Vector() * GadgetData.ThrowForce, NAME_None, true);
-			NewGadget = NewGadgetActor;
+			NewGadget = DeployGadget(GadgetState.GadgetID, GadgetData.ThrowForce);
 			break;
-		}
 		case EGadgetType::Vehicle:
-		{
-			//DeployVehicleGadget()
-			//vehicle is a weird case where only 1 should be deployed at a time so therefore dont deploy 1 if 1 is already deployed/placed
-			if (!GadgetState.ActivePlacedInstances.IsEmpty())	{return;}
-			TObjectPtr<AVehicle_Base> VehicleGadget = GetWorld()->SpawnActorDeferred<AVehicle_Base>(AVehicle_Base::StaticClass(), GetOwner()->GetActorTransform(), GetOwner(), GetOwnerCharacter(), ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-			VehicleGadget->VehicleStartingData.VehicleID = GadgetData.ItemID;
-			VehicleGadget->FinishSpawning(GetOwner()->GetActorTransform());
-			check(VehicleGadget);
-			NewGadget = VehicleGadget;
+			NewGadget = DeployVehicleGadget(GadgetData.ItemID, GadgetState);
 			break;
-		}
 		case EGadgetType::Munition:
 		{
 			//DeployMunitionGadget()
 			const FVector AimDir = GetOwnerCharacter()->GetControlRotation().Vector();   // includes pitch, unlike GetActorRotation
 			const FTransform Spawn(AimDir.Rotation(), GetOwnerCharacter()->GetPawnViewLocation() + AimDir * 50.f);
 			TWeakObjectPtr<AProjectile_Base> Munition = UBS2FunctionLibrary::ShootUnmountedMunitionActor(GetOwnerCharacter(), { GetOwner() }, AimDir, Spawn, GadgetData.ItemID, EHomingCapability::NoHoming, FLockOnState(), FHitResult());
+				
 			NewGadget = Munition.Get();
 			break;
 		}
@@ -1939,6 +1922,36 @@ void ULoadoutManager::DeployGadget()
 		UpdateGadgetVisibility(GadgetIndex, true);
 		AutoSwitchItem();		//switch back if out of that gadget
 	}
+}
+
+AGadget_Base* ULoadoutManager::DeployGadget(FName GadgetID, float ThrowForce)
+{
+	FVector SpawnLocation = GetOwner()->GetActorLocation() + GetOwner()->GetActorForwardVector() * 50.f;
+	FTransform SpawnTransform(GetOwner()->GetActorRotation(), SpawnLocation);
+	AGadget_Base* NewGadgetActor = GetWorld()->SpawnActorDeferred<AGadget_Base>(AGadget_Base::StaticClass(), SpawnTransform, GetOwner(), GetOwnerCharacter(), ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	NewGadgetActor->GadgetInstanceStartingData.GadgetID = GadgetID;
+	NewGadgetActor->FinishSpawning(SpawnTransform);
+	NewGadgetActor->GadgetMeshComponent->SetSimulatePhysics(true);
+	NewGadgetActor->GadgetMeshComponent->AddImpulse(GetOwnerCharacter()->GetActorRotation().Vector() * ThrowForce, NAME_None, true);
+	
+	return NewGadgetActor;
+}
+
+TObjectPtr<AVehicle_Base> ULoadoutManager::DeployVehicleGadget(FName VehicleID, FGadgetState& GadgetState)
+{
+	//vehicle is a weird case where only 1 should be deployed at a time so therefore dont deploy 1 if 1 is already deployed/placed
+	if (!GadgetState.ActivePlacedInstances.IsEmpty())
+	{
+		return nullptr;
+	}
+	FVector SpawnLocation = GetOwner()->GetActorLocation() + GetOwner()->GetActorForwardVector() * 50.f;
+	FTransform SpawnTransform(GetOwner()->GetActorRotation(), SpawnLocation);
+	TObjectPtr<AVehicle_Base> VehicleGadget = GetWorld()->SpawnActorDeferred<AVehicle_Base>(AVehicle_Base::StaticClass(), SpawnTransform, GetOwner(), GetOwnerCharacter(), ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	VehicleGadget->VehicleStartingData.VehicleID = VehicleID;
+	VehicleGadget->FinishSpawning(GetOwner()->GetActorTransform());
+	check(VehicleGadget);
+	
+	return VehicleGadget;
 }
 
 void ULoadoutManager::UseGadget()
@@ -1955,8 +1968,15 @@ void ULoadoutManager::UseGadget()
 	switch (GadgetData.GadgetType)
 	{
 		case EGadgetType::Munition:
-			//DetonateMunition
+		{
+			//DetonateMunitions
+			for (TWeakObjectPtr<AActor> GadgetInstance : GadgetState.ActivePlacedInstances)
+			{
+				TWeakObjectPtr<AProjectile_Base> Munition = Cast<AProjectile_Base>(GadgetInstance);
+				Munition.Get()->RemoteDetonate();
+			}
 			break;
+		}
 		case EGadgetType::Gadget:
 			break;
 		case EGadgetType::Vehicle:

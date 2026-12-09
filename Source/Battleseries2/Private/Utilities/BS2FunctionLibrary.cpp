@@ -659,7 +659,7 @@ void UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(FWeaponState& We
 
 TWeakObjectPtr<AProjectile_Base> UBS2FunctionLibrary::ShootUnmountedMunitionActor(APawn* FiringPawn, TArray<AActor*> ActorsToIgnore, FVector AimDirection, FTransform MuzzleTransform, FName MunitionID, EHomingCapability HomingCapability, FLockOnState LockOnState, FHitResult HitResult)
 {
-	TWeakObjectPtr<AProjectile_Base> FiredProjectile = GetProjectileSystem(FiringPawn)->AcquireProjectileFromPool(MunitionID);
+	TWeakObjectPtr<AProjectile_Base> FiredProjectile = GetProjectileSystem(FiringPawn)->AcquireMunitionFromPool(MunitionID);
 	if (!FiredProjectile.IsValid())		{ return nullptr; }
 	FiredProjectile->SetFirer(FiringPawn, ActorsToIgnore);
 	SetupMunitionGuidance(FiredProjectile, HomingCapability, LockOnState, HitResult);

@@ -48,14 +48,14 @@ public:
     virtual TStatId GetStatId() const override;
   
     UFUNCTION(BlueprintCallable)
-    void SpawnPoolofProjectile(FName MunitionID, int32 PoolSize);
+    void SpawnPoolofMunition(FName MunitionID, int32 PoolSize);
 
     //use this NOT TO FIRE OR MOUNT a projectile but to simply get/acquire it
     UFUNCTION()
-    TWeakObjectPtr<AProjectile_Base> AcquireProjectileFromPool(FName MunitionID);
+    TWeakObjectPtr<AProjectile_Base> AcquireMunitionFromPool(FName MunitionID);
 
     UFUNCTION()
-    void ReturnProjectileToPool(TWeakObjectPtr<AProjectile_Base> Projectile);
+    void ReturnMunitionToPool(TWeakObjectPtr<AProjectile_Base> Projectile);
 
     UFUNCTION(BlueprintCallable)
     void AddNewSimProjectile(const FSimMunition_Runtime& NewProjectileSim);

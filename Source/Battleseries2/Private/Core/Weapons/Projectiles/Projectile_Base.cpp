@@ -30,26 +30,26 @@ void AProjectile_Base::BeginPlay()
 
 void AProjectile_Base::SetMunitionAndInit(FName InputProjectileID, bool ActivateImmediately)
 {
-	ProjectileState.BaseMunitionState.MunitionID = InputProjectileID;
+	MunitionState.BaseMunitionState.MunitionID = InputProjectileID;
 	Init_MunitionData();
 }
 
 void AProjectile_Base::Init_MunitionData()
 {
-	const FMunitionData* ProjectileRow = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(ProjectileState.BaseMunitionState.MunitionID);
-	ProjectileData = ProjectileRow;
+	const FMunitionData* MunitionRow = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionState.BaseMunitionState.MunitionID);
+	MunitionData = MunitionRow;
 
 	TArray<FSoftObjectPath> AssetsToLoad;
-	AssetsToLoad.Add(ProjectileData->MunitionVisualData.MunitionMesh.ToSoftObjectPath());
-	AssetsToLoad.Add(ProjectileData->MunitionVisualData.RocketExhaust.ToSoftObjectPath());
+	AssetsToLoad.Add(MunitionData->MunitionVisualData.MunitionMesh.ToSoftObjectPath());
+	AssetsToLoad.Add(MunitionData->MunitionVisualData.RocketExhaust.ToSoftObjectPath());
 
 	FStreamableManager* StreamableManager = Cast<UGameInstance_Base>(UGameplayStatics::GetGameInstance(this))->GetStreamableManager();
-	StreamableManager->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AProjectile_Base::Init_Projectile));
+	StreamableManager->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AProjectile_Base::Init_Munition));
 }
 
-void AProjectile_Base::Init_Projectile()
+void AProjectile_Base::Init_Munition()
 {
-	Init_MunitionMesh(ProjectileData->MunitionVisualData.MunitionMesh.Get());
+	Init_MunitionMesh(MunitionData->MunitionVisualData.MunitionMesh.Get());
 	Init_RocketExhaustVFX();
 	//Init_ProjectileFlightData();
 }
@@ -63,11 +63,11 @@ void AProjectile_Base::Init_MunitionMesh(UStaticMesh* LoadedProjectileMesh)
 
 void AProjectile_Base::Init_RocketExhaustVFX()
 {
-	UNiagaraSystem* ExhaustAsset = ProjectileData->MunitionVisualData.RocketExhaust.Get();
+	UNiagaraSystem* ExhaustAsset = MunitionData->MunitionVisualData.RocketExhaust.Get();
 	if (ExhaustAsset != nullptr)
 	{
 		NiagaraComponent->SetAsset(ExhaustAsset);
-		NiagaraComponent->SetRelativeLocation(ProjectileData->MunitionVisualData.ExhaustLocationOffset);
+		NiagaraComponent->SetRelativeLocation(MunitionData->MunitionVisualData.ExhaustLocationOffset);
 	}
 }
 
@@ -75,13 +75,13 @@ void AProjectile_Base::SetPreflightContext(UPrimitiveComponent* AttachComponent,
 {
 	if (!AttachComponent)
 	{
-		ProjectileState.PreFlightContext.AttachedComponent = nullptr;
-		ProjectileState.PreFlightContext.AttachSocket = NAME_None;
+		MunitionState.PreFlightContext.AttachedComponent = nullptr;
+		MunitionState.PreFlightContext.AttachSocket = NAME_None;
 		return;
 	}
 
-	ProjectileState.PreFlightContext.AttachedComponent = AttachComponent;
-	ProjectileState.PreFlightContext.AttachSocket = AttachSocket;
+	MunitionState.PreFlightContext.AttachedComponent = AttachComponent;
+	MunitionState.PreFlightContext.AttachSocket = AttachSocket;
 
 	// No collision while on the hardpoint
 	SetMunitionCollision(false);
@@ -101,22 +101,20 @@ void AProjectile_Base::EjectFromPylon()
 
 	UE_LOG(LogTemp, Warning, TEXT("[Projectile_Base::EjectFromPylon] DetachFromActor"));
 	GetRootComponent()->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
-	//GetWorldTimerManager().SetTimer(CollisionTimerHandle, this, &AProjectile_Base::EnableCollision, 0.5f, false);
 }
 
 void AProjectile_Base::FireMunition(FVector AimDirection)
 {
-	if (ProjectileState.PreFlightContext.AttachedComponent || GetParentComponent() != nullptr)
+	if (MunitionState.PreFlightContext.AttachedComponent || GetParentComponent() != nullptr)
 	{
 		EjectFromPylon();
 	}
-	//GetWorldTimerManager().SetTimer(CollisionTimerHandle, this, &AProjectile_Base::EnableCollision, 0.5f, false);
-	ImpactVFX = ProjectileData->MunitionVisualData.ImpactVFX.LoadSynchronous();	
+	ImpactVFX = MunitionData->MunitionVisualData.ImpactVFX.LoadSynchronous();	
 
-	ProjectileState.BaseMunitionState.FireOrigin = AimDirection;
+	MunitionState.BaseMunitionState.FireOrigin = AimDirection;
 
 	SetMunitionCollision(true);
-	if (ProjectileData->ActorMunitionData.MunitionFlightPlan.Num() == 0)	{	return;	}
+	if (MunitionData->ActorMunitionData.MunitionFlightPlan.Num() == 0)	{	return;	}
 	StartFlightPlan();
 	UpdateFlightPlan(0);
 }
@@ -128,7 +126,7 @@ void AProjectile_Base::StartFlightPlan()
 		MunitionMeshComponent->SetSimulatePhysics(false);
 	}
 	MunitionMeshComponent->OnComponentHit.AddDynamic(this, &AProjectile_Base::OnHit);		//should not explode if not in use yet (hanging on rack for example)
-	ProjectileMovementComponent->Velocity = ProjectileState.BaseMunitionState.FireOrigin * ProjectileData->ActorMunitionData.MunitionFlightPlan[0].GuidanceParams.InitialSpeed;
+	ProjectileMovementComponent->Velocity = MunitionState.BaseMunitionState.FireOrigin * MunitionData->ActorMunitionData.MunitionFlightPlan[0].GuidanceParams.InitialSpeed;
 	ProjectileMovementComponent->Activate();
 	NiagaraComponent->Activate();
 }
@@ -170,12 +168,12 @@ void AProjectile_Base::ClearFirer()
 
 void AProjectile_Base::UpdateFlightPlan(int32 FlightStageIndex)
 {
-	const FMunitionFlightStage& FlightStage = ProjectileData->ActorMunitionData.MunitionFlightPlan[FlightStageIndex];
+	const FMunitionFlightStage& FlightStage = MunitionData->ActorMunitionData.MunitionFlightPlan[FlightStageIndex];
 
 	//undo stuff from previous stage
 	if (FlightStageIndex > 0)
 	{
-		const FMunitionFlightStage& PreviousFlightStage = ProjectileData->ActorMunitionData.MunitionFlightPlan[FlightStageIndex - 1];
+		const FMunitionFlightStage& PreviousFlightStage = MunitionData->ActorMunitionData.MunitionFlightPlan[FlightStageIndex - 1];
 		switch (PreviousFlightStage.BehaviorType)
 		{
 			case EMunitionBehavior::GuideToTarget:
@@ -207,7 +205,7 @@ void AProjectile_Base::UpdateFlightPlan(int32 FlightStageIndex)
 	switch (FlightStage.BehaviorType)
 	{
 		case EMunitionBehavior::BallisticTrajectory:
-			ProjectileMovementComponent->Velocity = ProjectileState.BaseMunitionState.FireOrigin * FlightStage.GuidanceParams.InitialSpeed;
+			ProjectileMovementComponent->Velocity = MunitionState.BaseMunitionState.FireOrigin * FlightStage.GuidanceParams.InitialSpeed;
 			break;
 		case EMunitionBehavior::PitchToAltitude:
 		{
@@ -254,7 +252,7 @@ void AProjectile_Base::HandleFlightStageTransition(const FMunitionFlightStage& F
 			GetWorld()->GetTimerManager().SetTimer(StageTimerHandle, this, &AProjectile_Base::AdvanceFlightStage, FlightStage.RequiredValue, false);
 			break;
 		case ETransitionCondition::LimitedRange:
-			ProjectileState.InitialLocation = GetActorLocation();
+			MunitionState.InitialLocation = GetActorLocation();
 			GetWorld()->GetTimerManager().SetTimer(StageTimerHandle, this, &AProjectile_Base::HandleTransition_LimitedRange, GetWorld()->GetDeltaSeconds(), true);
 			break;
 		case ETransitionCondition::Proximity2D:
@@ -268,19 +266,19 @@ void AProjectile_Base::HandleFlightStageTransition(const FMunitionFlightStage& F
 
 void AProjectile_Base::AdvanceFlightStage()
 {
-	int32& CurrentFlightStage = ProjectileState.FlightStageIndex;
-	CurrentFlightStage = (CurrentFlightStage + 1) % ProjectileData->ActorMunitionData.MunitionFlightPlan.Num();
+	int32& CurrentFlightStage = MunitionState.FlightStageIndex;
+	CurrentFlightStage = (CurrentFlightStage + 1) % MunitionData->ActorMunitionData.MunitionFlightPlan.Num();
 	UpdateFlightPlan(CurrentFlightStage);
 }
 
 void AProjectile_Base::HandleTransition_LimitedRange()
 {
 	FVector EndPoint = GetActorLocation();
-	float Distance = FVector::Dist(ProjectileState.InitialLocation, EndPoint);
-	if (Distance >= ProjectileData->ActorMunitionData.MunitionFlightPlan[ProjectileState.FlightStageIndex].RequiredValue)
+	float Distance = FVector::Dist(MunitionState.InitialLocation, EndPoint);
+	if (Distance >= GetCurrentFlightStage().RequiredValue)
 	{
 		GetWorld()->GetTimerManager().ClearTimer(StageTimerHandle);
-		ProjectileState.InitialLocation = FVector();
+		MunitionState.InitialLocation = FVector();
 		AdvanceFlightStage();
 	}
 }
@@ -293,7 +291,7 @@ void AProjectile_Base::HandleTransition_RangeToTarget()
 	}
 	FVector TargetLocation = ProjectileMovementComponent->HomingTargetComponent->GetComponentLocation();
 	float Distance = FVector::Dist(GetActorLocation(), TargetLocation);
-	if (Distance <= ProjectileData->ActorMunitionData.MunitionFlightPlan[ProjectileState.FlightStageIndex].RequiredValue)
+	if (Distance <= GetCurrentFlightStage().RequiredValue)
 	{
 		GetWorld()->GetTimerManager().ClearTimer(StageTimerHandle);
 		AdvanceFlightStage();
@@ -304,7 +302,7 @@ void AProjectile_Base::HandleTransition_Proximity2D()
 {
 	FVector TargetLocation = ProjectileMovementComponent->HomingTargetComponent->GetComponentLocation();
 	float DistanceXY = FVector::Dist2D(GetActorLocation(), TargetLocation);
-	if (DistanceXY <= ProjectileData->ActorMunitionData.MunitionFlightPlan[ProjectileState.FlightStageIndex].RequiredValue)		//if directly above
+	if (DistanceXY <= GetCurrentFlightStage().RequiredValue)		//if directly above
 	{
 		GetWorld()->GetTimerManager().ClearTimer(StageTimerHandle);
 		AdvanceFlightStage();
@@ -324,13 +322,13 @@ FVector AProjectile_Base::CalculateHomingToPoint(FVector TargetPoint)
 
 void AProjectile_Base::UpdateHomingPoint(FVector HomingPoint)
 {
-	ProjectileState.HomingTargetPoint = HomingPoint;
+	MunitionState.HomingTargetPoint = HomingPoint;
 }
 
 void AProjectile_Base::UpdateManualHoming(FVector TargetPoint)
 {
 	UpdateHomingPoint(TargetPoint);
-	FVector DesiredDirection = (ProjectileState.HomingTargetPoint - GetActorLocation()).GetSafeNormal();
+	FVector DesiredDirection = (MunitionState.HomingTargetPoint - GetActorLocation()).GetSafeNormal();
 	FVector DeltaVelocity = CalculateHomingToPoint(TargetPoint);
 	ProjectileMovementComponent->Velocity += DeltaVelocity * GetWorld()->GetDeltaSeconds();		//delta velocity
 	ProjectileMovementComponent->Velocity = ProjectileMovementComponent->Velocity.GetSafeNormal() * ProjectileMovementComponent->MaxSpeed;
@@ -339,7 +337,7 @@ void AProjectile_Base::UpdateManualHoming(FVector TargetPoint)
 
 void AProjectile_Base::UpdateManualHoming_GPS()
 {
-	UpdateManualHoming(ProjectileState.HomingTargetPoint);
+	UpdateManualHoming(MunitionState.HomingTargetPoint);
 }
 
 void AProjectile_Base::StartGPSGuidance()
@@ -355,6 +353,8 @@ void AProjectile_Base::Detonate(AActor* OtherActor, const FHitResult& Hit)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVFX, Hit.ImpactPoint, Hit.ImpactNormal.Rotation());
 	}
+	
+	UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), MunitionState.BaseMunitionState, GetActorLocation(), Hit);		//ballistics, explosives, etc all covered here
 
 	if (OtherActor && OtherActor != this)
 	{
@@ -371,8 +371,6 @@ void AProjectile_Base::Detonate(AActor* OtherActor, const FHitResult& Hit)
 				FString::Printf(TEXT("Projectile Hit Target: %s"), *HitActorName)
 			);
 		}
-		
-		UBS2FunctionLibrary::HandleApplyMunitionDamage(GetWorld(), ProjectileState.BaseMunitionState, GetActorLocation(), Hit);
 	}
 
 	MunitionMeshComponent->OnComponentHit.RemoveDynamic(this, &AProjectile_Base::OnHit);
@@ -380,31 +378,60 @@ void AProjectile_Base::Detonate(AActor* OtherActor, const FHitResult& Hit)
 	{
 		GetWorld()->GetTimerManager().ClearTimer(ManualGuidanceTimerHandle);
 	}
-	ProjectileState.FlightStageIndex = 0;
+	MunitionState.FlightStageIndex = 0;
 	ProjectileMovementComponent->Deactivate();
 	NiagaraComponent->Deactivate();
-	UBS2FunctionLibrary::GetProjectileSystem(this)->ReturnProjectileToPool(this);
+	UBS2FunctionLibrary::GetProjectileSystem(this)->ReturnMunitionToPool(this);
+}
+
+void AProjectile_Base::RemoteDetonate()
+{
+	Detonate(nullptr, StuckHit);
 }
 
 void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
 {
-	//do sticky logic here? (c4, semtex?)
 	if (OtherActor && (OtherActor == GetOwner() || OtherActor == GetInstigator()))
 	{
 		return; // Safety guard: ignore firing entity
 	}
 	
-	switch (ProjectileData->ActorMunitionData.MunitionFlightPlan[ProjectileState.FlightStageIndex].ImpactResponse)
+	switch (GetCurrentFlightStage().ImpactResponse)
 	{
 		case EImpactResponse::Detonate:
 			Detonate(OtherActor, Hit);
 			break;
 		case EImpactResponse::Bounce:
 			break;
-	}
-	
-	//void UBS2FunctionLibrary::ApplyExplosion(UObject* WorldContext, FName MunitionID, FVector Origin, AController* InstigatorController, AActor* DamageCauser, AActor* DirectHitActor);
+	case EImpactResponse::Stick:
+			//StickToSurface(const FHitResult& Hit)
+			UPrimitiveComponent* HitComp = Hit.GetComponent();
+			if (!HitComp) { return; }
 
+			// stop moving and stop reacting to further hits
+			MunitionMeshComponent->OnComponentHit.RemoveDynamic(this, &AProjectile_Base::OnHit);
+			ProjectileMovementComponent->StopMovementImmediately();
+			ProjectileMovementComponent->Deactivate();
+		
+			//StickMath
+			const FVector Up = Hit.ImpactNormal;
+			FVector Forward = FVector::VectorPlaneProject(Hit.TraceEnd - Hit.TraceStart, Up).GetSafeNormal();	//direction/vector perfectly aligned/parallel with the surface hit
+			if (Forward.IsNearlyZero())		// hit dead-on: pick any forward on the surface
+			{
+				Forward = FVector::VectorPlaneProject(GetActorForwardVector(), Up).GetSafeNormal();		
+			}
+			const FRotator StuckRot = FRotationMatrix::MakeFromZX(Up, Forward).Rotator();	//make a rotation where Z points along Up and X points along Forward
+			SetActorLocationAndRotation(Hit.ImpactPoint, StuckRot);
+		
+			AttachToComponent(HitComp, FAttachmentTransformRules(EAttachmentRule::KeepWorld, EAttachmentRule::KeepWorld, EAttachmentRule::KeepWorld, false), Hit.BoneName);
+			StuckHit = Hit;
+			break;
+	}
+}
+
+const FMunitionFlightStage& AProjectile_Base::GetCurrentFlightStage()
+{
+	return MunitionData->ActorMunitionData.MunitionFlightPlan[MunitionState.FlightStageIndex];
 }
 
 
