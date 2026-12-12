@@ -353,6 +353,7 @@ void ULoadoutManager::UpdateWeaponMesh(FName WeaponID, TWeakObjectPtr<USkeletalM
 
 void ULoadoutManager::UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<UStaticMeshComponent>& GadgetMeshComp)
 {
+	//held gadget mesh
 	const FGadgetData& GadgetData = *UBS2FunctionLibrary::GetDataSubsystem(this)->GetGadgetDataRow(GadgetID);
 	TWeakObjectPtr<UStaticMesh> GadgetMesh = GadgetData.HeldGadgetMesh.LoadSynchronous();
 	GadgetMeshComp->SetStaticMesh(GadgetMesh.Get());

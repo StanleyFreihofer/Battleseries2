@@ -260,7 +260,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void Input_HandleApplyThrottle(float ThrottleValue, int32 SeatIndex);		//called from seat
 	UFUNCTION(BlueprintCallable)
-	void Input_HandleReleaseThrottle(int32 SeatIndex);
+	void Input_HandleReleaseThrottle();
 
 	UFUNCTION(BlueprintCallable)
 	void StartEngine();
@@ -275,7 +275,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void UpdateThrottle_GV_Reverse(float InputValue);
 	UFUNCTION(BlueprintCallable)
-	void UpdateThrottle_GV_Stop(int32 SeatIndex);
+	void UpdateThrottle_GV_Stop();
 	UFUNCTION(BlueprintCallable)
 	void Input_UpdateSteering_GV(float SteeringValue, int32 SeatIndex);
 #pragma endregion

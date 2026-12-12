@@ -786,6 +786,10 @@ void AVehicle_Base::DropDriver()
 		case EMovementType::Helicopter:
 			UpdateEngine_Heli(false);
 			break;
+		case EMovementType::GroundVehicle:
+			Input_UpdateSteering_GV(0, 0);
+			UpdateThrottle_GV_Stop();
+			break;
 	}
 }
 
@@ -1015,7 +1019,7 @@ void AVehicle_Base::HandleApplyThrottle_GV(float RawInputValue, int32 SeatIndex)
 
     if (bInDeadzone)
     {
-        UpdateThrottle_GV_Stop(SeatIndex);
+        UpdateThrottle_GV_Stop();
         return; 
     }
 
@@ -1065,7 +1069,7 @@ void AVehicle_Base::UpdateThrottle_GV_Reverse(float RawInputValue)
 	ChaosVehicleMovement->SetThrottleInput(0.0f);
 }
 
-void AVehicle_Base::UpdateThrottle_GV_Stop(int32 SeatIndex)
+void AVehicle_Base::UpdateThrottle_GV_Stop()
 {
 	ChaosVehicleMovement->SetTargetGear(0, true);
 	ChaosVehicleMovement->SetHandbrakeInput(true);
@@ -1449,13 +1453,13 @@ void AVehicle_Base::Input_HandleApplyThrottle(float ThrottleValue, int32 SeatInd
 	}
 }
 
-void AVehicle_Base::Input_HandleReleaseThrottle(int32 SeatIndex)
+void AVehicle_Base::Input_HandleReleaseThrottle()
 {
 	const EMovementType& MovementType = VehicleTypeDefintion->MovementType;
 	switch (MovementType)
 	{
 		case EMovementType::GroundVehicle:
-			UpdateThrottle_GV_Stop(SeatIndex);
+			UpdateThrottle_GV_Stop();
 			break;
 	}
 }
