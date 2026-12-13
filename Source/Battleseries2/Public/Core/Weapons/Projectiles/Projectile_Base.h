@@ -39,8 +39,6 @@ public:
 	//actor projectile runtime stuff
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FHitResult StuckHit = FHitResult();
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	TObjectPtr<UNiagaraSystem> ImpactVFX = nullptr;
 
 
 	UFUNCTION(BlueprintCallable)

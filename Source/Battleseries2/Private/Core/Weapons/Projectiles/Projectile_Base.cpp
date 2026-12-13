@@ -109,7 +109,6 @@ void AProjectile_Base::FireMunition(FVector AimDirection)
 	{
 		EjectFromPylon();
 	}
-	ImpactVFX = MunitionData->MunitionVisualData.ImpactVFX.LoadSynchronous();	
 
 	MunitionState.BaseMunitionState.FireOrigin = AimDirection;
 
@@ -349,7 +348,8 @@ void AProjectile_Base::StartGPSGuidance()
 
 void AProjectile_Base::Detonate(AActor* OtherActor, const FHitResult& Hit)
 {
-	if (ImpactVFX)
+	//already loaded by the pool's handle, .Get() just finds it in memory (null if it isn't loaded yet)
+	if (UNiagaraSystem* ImpactVFX = MunitionData ? MunitionData->MunitionVisualData.ImpactVFX.Get() : nullptr)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVFX, Hit.ImpactPoint, Hit.ImpactNormal.Rotation());
 	}

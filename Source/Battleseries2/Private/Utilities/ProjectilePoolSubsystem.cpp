@@ -35,7 +35,18 @@ void UProjectilePoolSubsystem::SpawnPoolofMunition(FName MunitionID, int32 PoolS
 	FProjectilePoolEntry PoolEntry;
 
 	const FMunitionData* ProjectileData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionID);
-	
+
+	//Preload Munition assets
+	//preload this munition's impact assets (before the sim early-return so sim munitions get them too)
+	//1. gather the paths
+	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(ProjectileData->MunitionVisualData.ImpactVFX);
+	//2. request the load and KEEP the handle, holding the handle is what stops GC from unloading them
+	if (!AssetsToLoad.IsEmpty())
+	{
+		MunitionAssetHandles.Add(UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad));
+	}
+	//3. at use time: ProjectileData->MunitionVisualData.ImpactVFX.Get()
+
 	if (ProjectileData->MunitionType == EMunitionType::SimProjectile)
 	{
 		return;
@@ -53,8 +64,6 @@ void UProjectilePoolSubsystem::SpawnPoolofMunition(FName MunitionID, int32 PoolS
 		PoolEntry.PooledProjectiles.Add(NewProjectile);
 		//Projectile->RuntimeContext = nullptr; // Clear runtime context
 	}
-	TSoftObjectPtr<UNiagaraSystem> ImpactVFX = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionID)->MunitionVisualData.ImpactVFX;
-	ImpactVFXCache.Add(MunitionID, ImpactVFX.LoadSynchronous());
 	ProjectileObjectPools.Add(MunitionID, PoolEntry);
 }
 
@@ -176,11 +185,13 @@ void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimMunition_Runtime& SimP
 	
 	UE_LOG(LogTemp, Warning, TEXT("Projectile Hit: %s"), *SimProjectile.BaseMunitionState.MunitionID.ToString());
 	
-	TSoftObjectPtr<UNiagaraSystem> ImpactVFX = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(SimProjectile.BaseMunitionState.MunitionID)->MunitionVisualData.ImpactVFX;
-	if (!ImpactVFX.IsNull())
+	//already loaded by SpawnPoolofMunition's handle, .Get() just finds it in memory (null if it isn't loaded yet)
+	if (const FMunitionData* MunitionRow = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(SimProjectile.BaseMunitionState.MunitionID))
 	{
-		ImpactVFX.LoadSynchronous();
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVFX.Get(), Hit.ImpactPoint, Hit.ImpactNormal.Rotation());
+		if (UNiagaraSystem* ImpactVFX = MunitionRow->MunitionVisualData.ImpactVFX.Get())
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVFX, Hit.ImpactPoint, Hit.ImpactNormal.Rotation());
+		}
 	}
 	
 	SimulatedProjectiles.RemoveAt(index);

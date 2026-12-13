@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Engine/StreamableManager.h"
 #include "ProjectilePoolSubsystem.generated.h"
 
 class AProjectile_Base;
@@ -40,7 +41,10 @@ public:
     int32 DefaultPoolSize = 100;
     UPROPERTY(EditAnywhere, BlueprintReadWrite)
     TArray<FSimMunition_Runtime> SimulatedProjectiles;
-    TSharedPtr<FStreamableHandle> MunitionAssetsHandle;   
+
+    //keeps each munition type's impact assets loaded for as long as this subsystem lives (one handle per SpawnPoolofMunition call)
+    //access the assets through the data row's soft pointers (.Get()), not through these handles
+    TArray<TSharedPtr<FStreamableHandle>> MunitionAssetHandles;
 
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
