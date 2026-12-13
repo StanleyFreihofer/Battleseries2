@@ -3,12 +3,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
-#include "Utilities/ProjectilePoolSubsystem.h"
 #include "Utilities/DataManagerSubsystem.h"
 #include "Data/Items/Weapons/WeaponTypes.h"
 #include "Data/Items/Gadgets/GadgetTypes.h"
 #include "Data/Core/CoreTypes.h"
-#include "Data/Core/CoreEnums.h"
+#include "Engine/StreamableManager.h"
 #include "LoadoutManager.generated.h"
 
 class USkeletalMeshComponent;
@@ -408,6 +407,10 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 	protected:
 		TArray<const FInfantryWeaponData*> StaticWeaponDataCache;				//includes THE WEAPON DATA of gadgets that are weapons
 		TArray<const FGadgetData*> StaticGadgetDataCache;
+
+		//keeps every asset this loadout can use loaded (meshes, anims, VFX, audio) until the loadout is replaced or this component is destroyed
+		//access assets through the data rows' soft pointers (.Get()), not through the handle
+		TSharedPtr<FStreamableHandle> LoadoutAssetsHandle;
 
 
 		const FInfantryWeaponData* GetCurrentWeaponStaticData();

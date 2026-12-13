@@ -102,6 +102,37 @@ struct FWeaponState
 		}
 		return false;
 	}
+	
+	bool HitBurstLimit(const float& BurstSize)
+	{
+		return CurrentBurstCount >= BurstSize;
+	}
+	
+	void StopWeaponFire(const UObject* WorldContextObject)
+	{
+		//outside of this any related exterior state and things like audio would have to be stopped as well
+		if (CurrentFireMode == EFireMode::Auto || CurrentFireMode == EFireMode::Burst && WorldContextObject->GetWorld()->GetTimerManager().IsTimerActive(TimerHandle_AutoFire))
+		{
+			WorldContextObject->GetWorld()->GetTimerManager().ClearTimer(TimerHandle_AutoFire);
+		}
+		
+		isFiring = false;
+		CurrentBurstCount = 0;
+	}
+	
+	void HandleBurstFire(const UObject* WorldContextObject, const float& TriggerDelay, const float& BurstSize)
+	{
+		//should be called on fire
+		CurrentBurstCount++;
+		if (HitBurstLimit(BurstSize))
+		{
+			StopWeaponFire(WorldContextObject);
+		}
+		if (TriggerDelay > 0.f)
+		{
+			WorldContextObject->GetWorld()->GetTimerManager().SetTimer(TimerHandle_AutoFire, TriggerDelay, false);
+		}
+	}
 };
 
 USTRUCT(BlueprintType)

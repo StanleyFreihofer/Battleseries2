@@ -399,16 +399,12 @@ void AVehicle_Base::Init_VehicleAnim(TSubclassOf<UAnimInstance> Anim_Class)
 	VehicleMeshComponent->SetAnimInstanceClass(Anim_Class);
 }
 
-void AVehicle_Base::Init_VehicleData()			//(load vehicle data)
+void AVehicle_Base::Init_VehicleData()		
 {
-	//1. fill vehicle data
 	VehicleData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDataRow(VehicleStartingData.VehicleID);
 	VehicleTypeDefintion = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->VehicleTypeDefintions.Find(VehicleData->Vehicle_Type);
-
-	//2. Asynchronously load assets (mesh, anim class)
+	
 	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(VehicleData->Vehicle_Mesh, VehicleData->Anim_Class);
-	//AssetsToLoad.Add(VehicleData->Vehicle_Mesh.ToSoftObjectPath());
-	//AssetsToLoad.Add(VehicleData->Anim_Class.ToSoftObjectPath());
 	UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AVehicle_Base::Init_DetermineVehicleBuildBehavior));
 }
 

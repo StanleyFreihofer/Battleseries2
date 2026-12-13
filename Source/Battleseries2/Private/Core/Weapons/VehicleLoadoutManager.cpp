@@ -1337,11 +1337,14 @@ void UVehicleLoadoutManager::StopWeaponSlotFire(int32 SeatIndex, int32 WeaponInd
 		}
 	});
 
+	CurrentWeapon.StopWeaponFire(this);
+	/**
 	if (GetWorld()->GetTimerManager().IsTimerActive(CurrentWeapon.TimerHandle_AutoFire))
 	{
 		GetWorld()->GetTimerManager().ClearTimer(CurrentWeapon.TimerHandle_AutoFire);
 	}
 	CurrentWeapon.isFiring = false;		//crucial for delegates/controlling input state, etc
+	**/
 }
 
 #pragma endregion

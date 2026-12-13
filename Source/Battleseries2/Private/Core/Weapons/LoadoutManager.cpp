@@ -28,6 +28,123 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Utilities/HUDSubsystem.h"
 
+
+namespace LoadoutAssets
+{
+	//gathers the soft paths of every asset a loadout can use, so Init_Loadout can async load them all under one handle
+	//each function mirrors one data struct: when a soft field is added to that struct, add it here
+	//only used in this file, so it lives here instead of in BS2FunctionLibrary
+	
+	
+	//shared by weapons and gadgets (FInfantryWeaponAnimData_FP / FGadgetAnimData both contain one)
+	static void GatherHeldItemAnims(const FHeldItemAnimData_Base& A, TArray<FSoftObjectPath>& Out)
+	{
+		Out.Append(UBS2FunctionLibrary::GatherPaths(
+			A.EquipMontage, A.UnequipMontage, A.InitialEquipMontage,
+			A.MovementBlendspace, A.ProneBlendspace,
+			A.FallingLoop, A.Idle, A.JumpLoop, A.SprintLoop, A.SlideLoop,
+			A.TacSprintExit, A.TacSprintEnter, A.SprintEnter, A.SprintExit,
+			A.TacSprintLoopAdditive, A.SlideEnterAdditive, A.JumpEnterAdditive, A.JumpExitAdditive,
+			A.TacSprintExitIdleAdditive, A.ProneEnterAdditive, A.ProneExitAdditive,
+			A.SlidingExit, A.TacSprintEnterIdle, A.CrouchEnter, A.CrouchExit));
+	}
+
+	//arms reload montages (FWeaponAnimData_ArmsReload) + weapon mesh reload anims (FWeaponAnimData_Reload)
+	static void GatherReloadAnims(const FWeaponAnimData_ArmsReload& Arms, const FWeaponAnimData_Reload& Weapon, TArray<FSoftObjectPath>& Out)
+	{
+		Out.Append(UBS2FunctionLibrary::GatherPaths(
+			Arms.ReloadWeaponMontage, Arms.ReloadEmptyWeaponMontage, Arms.EnterReloadMontage, Arms.ExitReloadMontage, Arms.LoopReloadMontage,
+			Weapon.WeaponReload, Weapon.WeaponReloadEmpty, Weapon.WeaponReloadEnter, Weapon.WeaponReloadExit));
+	}
+
+	static void GatherWeaponAssets(const FInfantryWeaponData& W, TArray<FSoftObjectPath>& Out)
+	{
+		const FInfantryWeaponAnimData_FP& FP = W.InfantryWeaponAnimData.FPWeaponAnimData;
+		const FInfantryWeaponAnimData_Weapon& Gun = W.InfantryWeaponAnimData.WeaponAnimData;
+		const FWeaponAudioData& Audio = W.BaseWeaponAudioData;
+
+		GatherHeldItemAnims(FP.BaseItemAnimData, Out);
+		GatherReloadAnims(FP.ReloadWeaponAnimData_FP, Gun.WeaponReloadAnims, Out);
+		Out.Append(UBS2FunctionLibrary::GatherPaths(
+			//mesh
+			W.WeaponClassificationData.WeaponMesh,
+			//arms montages
+			FP.InspectMontage, FP.FireWeaponMontage, FP.DryFireMontage,
+			FP.ShoulderRegrip, FP.Regrip, FP.RegripAlternate, FP.RegripADS, FP.ReshoulderAdditive,
+			//weapon mesh anims
+			Gun.WeaponFire, Gun.WeaponEquip, Gun.WeaponEquipInitial, Gun.WeaponInspect,
+			//vfx
+			W.WeaponVFXData.MuzzleFlashFX, W.WeaponVFXData.MuzzleSmokeParticle, W.WeaponVFXData.TracerFX,
+			//audio 
+			Audio.LocalSound, Audio.WorldSound));
+	}
+
+	static void GatherAttachmentAssets(const FWeaponAttachmentData& A, TArray<FSoftObjectPath>& Out)
+	{
+		UBS2FunctionLibrary::AppendPath(Out, A.AttachmentClassification.AttachmentMesh);
+		//magazine: ammo visual meshes (Init_AmmoVisuals) + reload overrides (GetWeaponReloadData_FP / GetWeaponReloadData)
+		for (const FAmmoVisualElement& Element : A.MagazineData.AmmoVisuals)
+		{
+			UBS2FunctionLibrary::AppendPath(Out, Element.Mesh);
+		}
+		GatherReloadAnims(A.MagazineData.ReloadWeaponAnimOverrides_FP, A.MagazineData.WeaponReloadAnimOverrides, Out);
+	}
+
+	//the attachments ApplyAttachments will actually put on this weapon: configured ones + the default (index 0) for every unconfigured slot
+	static void GatherWeaponAttachments(UDataManagerSubsystem* Data, const FInfantryWeaponData& W, const FPlayerLoadoutConfig_Weapon& Config, TArray<FSoftObjectPath>& Out)
+	{
+		TArray<FName> AttachmentIDs;
+		for (const auto& Slot : Config.WeaponAttachments)
+		{
+			AttachmentIDs.Add(Slot.Value.AttachmentID);
+		}
+		for (const auto& Slot : W.GunAttachmentData.AvailableAttachmentSlots)
+		{
+			if (Config.WeaponAttachments.Contains(Slot.Key))	{ continue; }
+			if (Slot.Value.Attachments.Num() > 0)				{ AttachmentIDs.Add(Slot.Value.Attachments[0]); }
+		}
+
+		for (const FName& AttachmentID : AttachmentIDs)
+		{
+			if (AttachmentID.IsNone()) { continue; }
+			if (const FWeaponAttachmentData* AttachmentData = Data->GetWeaponAttachmentDataRow(AttachmentID))
+			{
+				GatherAttachmentAssets(*AttachmentData, Out);
+			}
+		}
+	}
+
+	static void GatherGadgetAssets(const FGadgetData& G, TArray<FSoftObjectPath>& Out)
+	{
+		GatherHeldItemAnims(G.GadgetAnimData.BaseItemAnimData, Out);
+		Out.Append(UBS2FunctionLibrary::GatherPaths(
+			G.HeldGadgetMesh,		//held in hand (UpdateGadgetMesh)
+			G.GadgetMesh,			//deployed/thrown actor (Gadget_Base::Init_GadgetMesh)
+			G.GadgetAnimData.DeployGadget, G.GadgetAnimData.UseGadget));
+	}
+
+	//everything for a whole loadout, in one list
+	static TArray<FSoftObjectPath> GatherLoadoutAssets(UDataManagerSubsystem* Data, const TArray<FName>& WeaponIDs, const TArray<FPlayerLoadoutConfig_Weapon>& WeaponLoadouts, const TArray<FName>& GadgetIDs)
+	{
+		TArray<FSoftObjectPath> Out;
+		for (int32 i = 0; i < WeaponIDs.Num(); i++)
+		{
+			const FInfantryWeaponData* WeaponData = Data->GetInfantryWeaponDataRow(WeaponIDs[i]);
+			if (!WeaponData) { continue; }
+			GatherWeaponAssets(*WeaponData, Out);
+			GatherWeaponAttachments(Data, *WeaponData, WeaponLoadouts.IsValidIndex(i) ? WeaponLoadouts[i] : FPlayerLoadoutConfig_Weapon(), Out);
+		}
+		for (const FName& GadgetID : GadgetIDs)
+		{
+			if (const FGadgetData* GadgetData = Data->GetGadgetDataRow(GadgetID))
+			{
+				GatherGadgetAssets(*GadgetData, Out);
+			}
+		}
+		return Out;
+	}
+}
+
 ULoadoutManager::ULoadoutManager()
 {
 	//PrimaryComponentTick.bCanEverTick = true;
@@ -91,10 +208,31 @@ void ULoadoutManager::Init_Loadout(FPlayerLoadoutConfig_Class ClassLoadout)
 		}
 	}
 	
-	Init_WeaponLoadout(WeaponIDs, FinalWeaponLoadouts);
-	Init_GadgetLoadout(GadgetIDs);
-	
-	isInitialized = true;
+	//load everything this loadout can use BEFORE building it, so nothing loads mid-game (fire, reload, equip, deploy)
+	TArray<FSoftObjectPath> AssetsToLoad = LoadoutAssets::GatherLoadoutAssets(UBS2FunctionLibrary::GetDataSubsystem(this), WeaponIDs, FinalWeaponLoadouts, GadgetIDs);
+
+	//3. build the loadout once everything is in memory (weak lambda: skipped if this component is destroyed before the load finishes)
+	//isInitialized = false;
+	FStreamableDelegate OnLoadoutAssetsLoaded = FStreamableDelegate::CreateWeakLambda(this, [this, WeaponIDs, FinalWeaponLoadouts, GadgetIDs]()
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LoadoutManager::Init_Loadout] loadout assets loaded, building loadout (%d weapons, %d gadgets)"), WeaponIDs.Num(), GadgetIDs.Num());
+		//set BEFORE building: the build itself (equip, scope setup, anim BP equip event) calls the guarded getters,
+		//and they must return real values here, not the "still loading" defaults
+		isInitialized = true;
+		Init_WeaponLoadout(WeaponIDs, FinalWeaponLoadouts);
+		Init_GadgetLoadout(GadgetIDs);
+	});
+
+	//2. request the load and KEEP the handle (replacing an old handle releases the previous loadout's assets,
+	//   but only after this request already holds the ones both loadouts share)
+	if (AssetsToLoad.IsEmpty())
+	{
+		LoadoutAssetsHandle.Reset();
+		OnLoadoutAssetsLoaded.Execute();
+		return;
+	}
+	//high priority: the player's own loadout should load ahead of everything else spawning at the same time (vehicles, pools)
+	LoadoutAssetsHandle = UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad, OnLoadoutAssetsLoaded, FStreamableManager::AsyncLoadHighPriority);
 }
 
 void ULoadoutManager::Init_WeaponLoadout(TArray<FName> Weapons, TArray<FPlayerLoadoutConfig_Weapon> WeaponLoadouts)
@@ -159,7 +297,7 @@ void ULoadoutManager::Init_WeaponMesh(TWeakObjectPtr<USkeletalMeshComponent>& We
 	TWeakObjectPtr<USkeletalMeshComponent> NewWeapon = NewObject<USkeletalMeshComponent>(GetOwner());
 	NewWeapon->RegisterComponent();
 	NewWeapon->SetCollisionEnabled(ECollisionEnabled::QueryOnly);  
-	WeaponMesh = NewWeapon;			//cache
+	WeaponMesh = NewWeapon;			
 }
 
 void ULoadoutManager::Init_WeaponState(int32 WeaponIndex)
@@ -210,10 +348,10 @@ void ULoadoutManager::Init_AmmoVisuals(int32 WeaponIndex, FName AttachmentID)
 			Sockets.Add(Element.SocketPrefix);
 		}
 		
-		UStaticMesh* Mesh = Element.Mesh.LoadSynchronous();
+		//Element.Mesh preloaded by Init_Loadout (LoadoutAssets::GatherAttachmentAssets), .Get() below just finds it
 		for (const FName& Socket : Sockets)
 		{
-			WeaponState.AmmoVisuals[i].Instances.Add(UBS2FunctionLibrary::CreateAndAttachStaticMesh(GetOwner(), WeaponState.WeaponMesh.Get(), Mesh, Socket, EFirstPersonPrimitiveType::FirstPerson, ECollisionEnabled::QueryOnly, false));
+			WeaponState.AmmoVisuals[i].Instances.Add(UBS2FunctionLibrary::CreateAndAttachStaticMesh(GetOwner(), WeaponState.WeaponMesh.Get(), Element.Mesh.Get(), Socket, EFirstPersonPrimitiveType::FirstPerson, ECollisionEnabled::QueryOnly, false));
 		}
 	}
 }
@@ -588,6 +726,7 @@ void ULoadoutManager::ApplyWeaponStateModifiers(const TMap<EWeaponStateType, FWe
 
 void ULoadoutManager::StartAim()
 {
+	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	if (!GetIsCurrentSlotActuallyWeapon())	{ return; }
 	if (!CombatState.canAim)
 	{
@@ -749,6 +888,7 @@ FTimerDelegate ULoadoutManager::MakeLockOnTimerDelegate(int32 WeaponIndex, bool 
 
 void ULoadoutManager::HandleStartFire()
 {
+	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 
@@ -948,21 +1088,18 @@ void ULoadoutManager::CeaseFire()
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 	
 	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_StopFire"));
-	/**
-	Loadout.WeaponSystem.WeaponAudioComponent->OnAudioFinishedNative.AddWeakLambda(this, [this](UAudioComponent* FinishedComponent)
-	{
-		FinishedComponent->Deactivate();
-	});
-	**/
+	GetOwnerCharacter()->CharacterState.CharacterMovementState.canSprint = true;
 	
+	CurrentWeapon.StopWeaponFire(this);
+	
+	/**
 	if (CurrentWeapon.CurrentFireMode == EFireMode::Auto || CurrentWeapon.CurrentFireMode == EFireMode::Burst && GetWorld()->GetTimerManager().IsTimerActive(CurrentWeapon.TimerHandle_AutoFire))
 	{
 		GetWorld()->GetTimerManager().ClearTimer(CurrentWeapon.TimerHandle_AutoFire);
 	}
-
 	CurrentWeapon.isFiring = false;
 	CurrentWeapon.CurrentBurstCount = 0;
-	GetOwnerCharacter()->CharacterState.CharacterMovementState.canSprint = true;
+	**/
 }
 
 void ULoadoutManager::DryFire()
@@ -976,8 +1113,6 @@ void ULoadoutManager::DryFire()
 	}
 	
 	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_DryFire"));
-
-	//UGameplayStatics::PlaySound2D(this,GetCurrentWeaponStaticData()->InfantryWeaponAudioData.DryFireSFX.LoadSynchronous());
 }
 
 void ULoadoutManager::FireWeapon()
@@ -1013,29 +1148,30 @@ void ULoadoutManager::FireWeapon()
 	IAnims::Execute_IKRecoil(GetOwnerCharacter()->FPArms->GetAnimInstance(), StaticWeaponData->WeaponRecoilData.IKProceduralRecoilData);
 	
 	//TRIGGER EFFECTS
-	if (StaticWeaponData->WeaponVFXData.MuzzleSmokeParticle)
+	//preloaded by Init_Loadout: .Get() only finds them in memory
+	if (UNiagaraSystem* MuzzleSmoke = StaticWeaponData->WeaponVFXData.MuzzleSmokeParticle.Get())
 	{
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetOwner(), StaticWeaponData->WeaponVFXData.MuzzleSmokeParticle.LoadSynchronous(), IWS_FP.WeaponMesh->GetSocketLocation(FName("Muzzle")), IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), FVector::ZeroVector, true, true, ENCPoolMethod::None, true);
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetOwner(), MuzzleSmoke, IWS_FP.WeaponMesh->GetSocketLocation(FName("Muzzle")), IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), FVector::ZeroVector, true, true, ENCPoolMethod::None, true);
 	}
-	if (StaticWeaponData->WeaponVFXData.MuzzleFlashFX)
+	if (UNiagaraSystem* MuzzleFlashFX = StaticWeaponData->WeaponVFXData.MuzzleFlashFX.Get())
 	{
-		UNiagaraComponent* MuzzleFlash = UNiagaraFunctionLibrary::SpawnSystemAttached(StaticWeaponData->WeaponVFXData.MuzzleFlashFX.LoadSynchronous(), IWS_FP.WeaponMesh.Get(), FName("Muzzle"), FVector::ZeroVector, IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), EAttachLocation::KeepRelativeOffset, false, true, ENCPoolMethod::None, true);
+		UNiagaraComponent* MuzzleFlash = UNiagaraFunctionLibrary::SpawnSystemAttached(MuzzleFlashFX, IWS_FP.WeaponMesh.Get(), FName("Muzzle"), FVector::ZeroVector, IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), EAttachLocation::KeepRelativeOffset, false, true, ENCPoolMethod::None, true);
 		MuzzleFlash->SetNiagaraVariableBool("User.Trigger", true);
 	}
-	if (!StaticWeaponData->InfantryWeaponAnimData.WeaponAnimData.WeaponFire.IsNull())
+	if (UAnimSequence* WeaponFireAnim = StaticWeaponData->InfantryWeaponAnimData.WeaponAnimData.WeaponFire.Get())
 	{
-		IWS_FP.WeaponMesh->PlayAnimation(StaticWeaponData->InfantryWeaponAnimData.WeaponAnimData.WeaponFire.LoadSynchronous(), false);
+		IWS_FP.WeaponMesh->PlayAnimation(WeaponFireAnim, false);
 	}
 	//weapon fire anim
 	//weapon slide anim (third person)
 	//weapon fire audio
 	//spawn casing
 	
-	//HandleBurstFire
 	if (CurrentWeapon.CurrentFireMode == EFireMode::Burst)
 	{
+		//HandleBurstFire
 		CurrentWeapon.CurrentBurstCount++;
-		if (CurrentWeapon.CurrentBurstCount >= StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.BurstSize)
+		if (CurrentWeapon.HitBurstLimit(StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.BurstSize))
 		{
 			CeaseFire();
 			const float& TriggerDelay = StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.TriggerDelay;
@@ -1081,6 +1217,7 @@ void ULoadoutManager::HandleAmmoDepletion()
 
 void ULoadoutManager::ReloadWeapon()
 {
+	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
 	int32 WeaponIndex = GetCII();
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
@@ -1128,8 +1265,7 @@ void ULoadoutManager::ReloadWeapon()
 
 	TSoftObjectPtr<UAnimMontage>& FPReloadMontage = bEmptyMag ? ReloadAnimData_FP.ReloadEmptyWeaponMontage : ReloadAnimData_FP.ReloadWeaponMontage;
 	TSoftObjectPtr<UAnimSequence>& WeaponReloadAnim = bEmptyMag ? ReloadAnimData_Weapon.WeaponReloadEmpty : ReloadAnimData_Weapon.WeaponReload;
-	FPReloadMontage.LoadSynchronous();
-	WeaponReloadAnim.LoadSynchronous();
+	//both preloaded by Init_Loadout (weapon reload anims + magazine overrides), .Get() below just finds them
 
 	//InfantryWeaponState_FP.WeaponMesh->PlayAnimation(WeaponReloadAnim.Get(), false);
 	if (WeaponReloadAnim.Get())
@@ -1232,6 +1368,7 @@ void ULoadoutManager::AutoSwitchItem()
 
 void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 {
+	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	//main switch item function, can be used to directly equip a given index (manual) or auto increment (via SwitchWeapon_AutoIncrement)
 	if (NewLoadoutSlot == Loadout.CurrentSlot)		{ return;	}
 	if (CombatState.isSwitchingItems)	{ return; }
@@ -1363,8 +1500,7 @@ void ULoadoutManager::TransitionToItem()
 
 void ULoadoutManager::UnequipWeapon(int32 PreviousWeaponIndex)
 {
-	TSoftObjectPtr<UAnimMontage> FPUnequipItemMontage = StaticWeaponDataCache[PreviousWeaponIndex]->InfantryWeaponAnimData.FPWeaponAnimData.BaseItemAnimData.UnequipMontage;
-	FPUnequipItemMontage.LoadSynchronous();
+	TSoftObjectPtr<UAnimMontage> FPUnequipItemMontage = StaticWeaponDataCache[PreviousWeaponIndex]->InfantryWeaponAnimData.FPWeaponAnimData.BaseItemAnimData.UnequipMontage;	//preloaded by Init_Loadout
 	ECharacterItemType CurrentItemType = GetCategoryForSlot(Loadout.CurrentSlot);
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = GetOwnerCharacter()->FPArms->GetAnimInstance();
 	
@@ -1451,7 +1587,7 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 	TObjectPtr<USkeletalMeshComponent> NewWeaponMesh = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponMesh.Get();
 	
 	UpdateWeaponSlotVisibility(WeaponIndex, false);
-	Loadout.WeaponSystem.WeaponAudioComponent.Get()->SetSound(StaticWeaponData.BaseWeaponAudioData.LocalSound.LoadSynchronous());
+	Loadout.WeaponSystem.WeaponAudioComponent.Get()->SetSound(StaticWeaponData.BaseWeaponAudioData.LocalSound.Get());	//preloaded by Init_Loadout
 	Loadout.WeaponSystem.WeaponAudioComponent->SetFloatParameter(FName("Data_RPM"), StaticWeaponData.WeaponFirePerformanceData.RateOfFire);
 	//UBS2FunctionLibrary::UpdateWACData(Loadout.WeaponSystem.WeaponAudioComponent, StaticWeaponData.WeaponFirePerformanceData.RateOfFire, StaticWeaponData.InfantryWeaponAudioData.BaseWeaponAudioData);
 
@@ -1477,12 +1613,11 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 		FPEquipWeaponMontage = AnimData.FPWeaponAnimData.BaseItemAnimData.EquipMontage;
 	}
 	
-	if (!WeaponEquipAnim.IsNull())
+	//both preloaded by Init_Loadout
+	if (WeaponEquipAnim.Get())
 	{
-		WeaponEquipAnim.LoadSynchronous();
 		NewWeaponMesh->PlayAnimation(WeaponEquipAnim.Get(), false);
 	}
-	FPEquipWeaponMontage.LoadSynchronous();
 	FPArmsAnimInstance->Montage_Play(FPEquipWeaponMontage.Get(), 1.0f);
 	IAnims::Execute_OnEquipWeapon_FP(FPArmsAnimInstance.Get(), AnimData.FPWeaponAnimData);
 	
@@ -1762,8 +1897,7 @@ float ULoadoutManager::CalculateFinalStatValue(float BaseValue, TArray<FWeaponSt
 
 void ULoadoutManager::UnequipGadget(int32 PreviousGadgetIndex)
 {
-	TSoftObjectPtr<UAnimMontage> FPUnequipItemMontage = StaticGadgetDataCache[PreviousGadgetIndex]->GadgetAnimData.BaseItemAnimData.UnequipMontage;
-	FPUnequipItemMontage.LoadSynchronous();
+	TSoftObjectPtr<UAnimMontage> FPUnequipItemMontage = StaticGadgetDataCache[PreviousGadgetIndex]->GadgetAnimData.BaseItemAnimData.UnequipMontage;	//preloaded by Init_Loadout
 	ECharacterItemType CurrentItemType = GetCategoryForSlot(Loadout.CurrentSlot);
 	if (!FPUnequipItemMontage.Get())
 	{
@@ -1794,7 +1928,7 @@ void ULoadoutManager::EquipGadget(int32 GadgetIndex)
 	}
 	NewGadgetMesh->SetRelativeLocation(FVector::ZeroVector);
 	
-	AnimData.BaseItemAnimData.EquipMontage.LoadSynchronous();
+	//EquipMontage preloaded by Init_Loadout
 	EquipGadgetBlendOutDelegate.BindUObject(this, &ULoadoutManager::OnEquipGadget_BlendOut);
 	FPArmsAnimInstance->Montage_Play(AnimData.BaseItemAnimData.EquipMontage.Get(), 1.0f);
 	
@@ -1805,6 +1939,7 @@ void ULoadoutManager::EquipGadget(int32 GadgetIndex)
 
 void ULoadoutManager::HandleDeployGadgetInput()
 {
+	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	//int32 GadgetIndex = GetCII();
 	int32 GadgetIndex = GetGadgetIndexForSlot(Loadout.CurrentSlot);
 	if (!Loadout.Gadgets.IsValidIndex(GadgetIndex))
@@ -1868,8 +2003,8 @@ void ULoadoutManager::StartDeployGadget()
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = Character->FPArms->GetAnimInstance();
 
 	const FGadgetAnimData& AnimData = GadgetData.GadgetAnimData;
-	AnimData.DeployGadget.LoadSynchronous();
-	
+	//DeployGadget preloaded by Init_Loadout
+
 	if (!AnimData.DeployGadget.Get())
 	{
 		DeployGadgetType();   // no anim authored for this gadget — deploy immediately instead of hanging on a montage that'll never play
@@ -2171,6 +2306,7 @@ FName ULoadoutManager::GetDecorativeSocketName(int32 Index, TWeakObjectPtr<USkel
 
 USceneComponent* ULoadoutManager::GetActiveAimpointSource()
 {
+	if (!isInitialized) { return nullptr; }		//loadout still loading (see Init_Loadout)
 	FInfantryWeaponState& WeaponState = GetCurrentInfantryWeaponState_FP();
 
 	// priority: scope > rear sight > weapon's own (integrated irons)
@@ -2195,6 +2331,7 @@ USceneComponent* ULoadoutManager::GetActiveAimpointSource()
 
 EAttachmentSlot ULoadoutManager::GetActiveAimpointSourceType()
 {
+	if (!isInitialized) { return EAttachmentSlot::RearSight; }		//loadout still loading (see Init_Loadout)
 	FInfantryWeaponState& WeaponState = GetCurrentInfantryWeaponState_FP();
 
 	// priority: scope > rear sight > weapon's own (integrated irons)
@@ -2220,6 +2357,7 @@ EAttachmentSlot ULoadoutManager::GetActiveAimpointSourceType()
 
 float ULoadoutManager::GetCurrentCycleSightSpeed()
 {
+	if (!isInitialized) { return 1.f; }		//loadout still loading (see Init_Loadout)
 	FName AttachmentID = GetCurrentAttachmentInSlot(GetActiveAimpointSourceType()).BaseAttachmentState.AttachmentID;
 	if (AttachmentID.IsNone()) { return 1.f; }
 	return UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(AttachmentID)->WeaponSightData.FlipDuration;
@@ -2227,6 +2365,7 @@ float ULoadoutManager::GetCurrentCycleSightSpeed()
 
 float ULoadoutManager::GetCurrentScopeAccessoryMagnification()
 {
+	if (!isInitialized) { return 1.f; }		//loadout still loading (see Init_Loadout)
 	if (!GetCurrentInfantryWeaponState_FP().WeaponScopeState.bScopeAccessoryEngaged) { return 1.f; }
 	const FName& AttachmentID = GetCurrentAttachmentInSlot(EAttachmentSlot::ScopeAccessory).BaseAttachmentState.AttachmentID;
 	if (AttachmentID.IsNone()) { return 1.f; }
@@ -2237,6 +2376,7 @@ float ULoadoutManager::GetCurrentScopeAccessoryMagnification()
 
 FTransform ULoadoutManager::GetSightTransform()
 {
+	if (!isInitialized) { return FTransform::Identity; }		//loadout still loading (see Init_Loadout)
 	FInfantryWeaponState& InfantryWeaponState = GetCurrentInfantryWeaponState_FP();	
 	USkeletalMeshComponent* WeaponMesh = InfantryWeaponState.WeaponMesh.Get();
 
@@ -2252,6 +2392,7 @@ FTransform ULoadoutManager::GetSightTransform()
 
 float ULoadoutManager::GetSightDistance()
 {
+	if (!isInitialized) { return 0.f; }		//loadout still loading (see Init_Loadout)
 	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCII()].WeaponID;
 	const float& DefaultSightDistance = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultSightDistance;
 	FInfantryWeaponState& InfantryWeaponState = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()];
@@ -2275,6 +2416,7 @@ float ULoadoutManager::GetSightDistance()
 
 void ULoadoutManager::GetAimSpeeds(float& AimInSpeed, float& AimOutSpeed)
 {
+	if (!isInitialized) { AimInSpeed = 1.f; AimOutSpeed = 1.f; return; }		//loadout still loading (see Init_Loadout)
 	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCII()].WeaponID;
 	const float& DefaultAimInSpeed = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultAimInSpeed;
 	const float& DefaultAimOutSpeed = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultAimOutSpeed;
@@ -2355,7 +2497,8 @@ void ULoadoutManager::GetAllAttachmentModifierDataOfTypeForWeapon(TMap<EAttachme
 
 FWeaponAttachmentState& ULoadoutManager::GetCurrentAttachmentInSlot(EAttachmentSlot Slot)
 {
-	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates.Contains(Slot))
+	//index can be invalid while the loadout is still loading (see Init_Loadout), Blueprint calls these every frame
+	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsValidIndex(GetCII()) && Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates.Contains(Slot))
 	{
 		return Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates[Slot];
 	}
@@ -2368,11 +2511,25 @@ FWeaponAttachmentState& ULoadoutManager::GetCurrentAttachmentInSlot(EAttachmentS
 
 FWeaponState& ULoadoutManager::GetBaseWeaponState(int32 WeaponIndex)
 {
+	//index can be invalid while the loadout is still loading (see Init_Loadout), Blueprint calls these every frame
+	if (!Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(WeaponIndex))
+	{
+		static FWeaponState DefaultWeaponState;
+		DefaultWeaponState = FWeaponState();
+		return DefaultWeaponState;
+	}
 	return Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex];
 }
 
 FInfantryWeaponState& ULoadoutManager::GetCurrentInfantryWeaponState_FP()
 {
+	//index can be invalid while the loadout is still loading (see Init_Loadout), Blueprint calls these every frame
+	if (!Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsValidIndex(GetCII()))
+	{
+		static FInfantryWeaponState DefaultInfantryWeaponState;
+		DefaultInfantryWeaponState = FInfantryWeaponState();
+		return DefaultInfantryWeaponState;
+	}
 	return Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()];
 }
 
@@ -2405,12 +2562,20 @@ const FInfantryWeaponData* ULoadoutManager::GetCurrentWeaponStaticData()
 
 FInfantryWeaponData ULoadoutManager::GetCurrentWeaponStaticData_BP()
 {
+	if (!isInitialized) { return FInfantryWeaponData(); }		//loadout still loading (see Init_Loadout)
 	const FInfantryWeaponData* StaticWeaponData = GetCurrentWeaponStaticData();
 	return *StaticWeaponData;
 }
 
 FWeaponStats_Runtime& ULoadoutManager::GetCurrentWeaponStats()
 {
+	//index can be invalid while the loadout is still loading (see Init_Loadout)
+	if (!Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats.IsValidIndex(GetCII()))
+	{
+		static FWeaponStats_Runtime DefaultWeaponStats;
+		DefaultWeaponStats = FWeaponStats_Runtime();
+		return DefaultWeaponStats;
+	}
 	return Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[GetCII()];
 }
 

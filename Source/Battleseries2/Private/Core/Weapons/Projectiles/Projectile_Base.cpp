@@ -1,10 +1,8 @@
 #include "Core/Weapons/Projectiles/Projectile_Base.h"
 #include "Data/Items/Weapons/Data_Projectile.h"
 #include "Utilities/DataManagerSubsystem.h"
-#include "Utilities/GameInstance_Base.h"
 #include "Utilities/ProjectilePoolSubsystem.h"
 #include "Utilities/BS2FunctionLibrary.h"
-#include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 
 AProjectile_Base::AProjectile_Base()
@@ -36,15 +34,10 @@ void AProjectile_Base::SetMunitionAndInit(FName InputProjectileID, bool Activate
 
 void AProjectile_Base::Init_MunitionData()
 {
-	const FMunitionData* MunitionRow = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionState.BaseMunitionState.MunitionID);
-	MunitionData = MunitionRow;
+	MunitionData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionState.BaseMunitionState.MunitionID);
 
-	TArray<FSoftObjectPath> AssetsToLoad;
-	AssetsToLoad.Add(MunitionData->MunitionVisualData.MunitionMesh.ToSoftObjectPath());
-	AssetsToLoad.Add(MunitionData->MunitionVisualData.RocketExhaust.ToSoftObjectPath());
-
-	FStreamableManager* StreamableManager = Cast<UGameInstance_Base>(UGameplayStatics::GetGameInstance(this))->GetStreamableManager();
-	StreamableManager->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AProjectile_Base::Init_Munition));
+	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(MunitionData->MunitionVisualData.MunitionMesh, MunitionData->MunitionVisualData.RocketExhaust);
+	UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AProjectile_Base::Init_Munition));
 }
 
 void AProjectile_Base::Init_Munition()

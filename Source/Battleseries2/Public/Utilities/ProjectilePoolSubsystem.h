@@ -70,6 +70,7 @@ public:
     UFUNCTION(BlueprintCallable)
     void HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 Index);
 
+    //move to function library!!!!!!!!!!!!!!!!!!!!!!!!!
     UFUNCTION(BlueprintCallable)
     FVector CalculateDrop(FVector Velocity, float Gravity, float DeltaSeconds);
 
