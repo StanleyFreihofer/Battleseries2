@@ -35,9 +35,12 @@ public:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FMunitionProjectile_Runtime MunitionState;
+	
+	//actor projectile runtime stuff
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FHitResult StuckHit = FHitResult();
-
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TObjectPtr<UNiagaraSystem> ImpactVFX = nullptr;
 
 
 	UFUNCTION(BlueprintCallable)
@@ -106,7 +109,7 @@ public:
 
 
 protected:
-	UNiagaraSystem* ImpactVFX = nullptr;
+
 
 	FTimerHandle StageTimerHandle;
 	FTimerHandle ManualGuidanceTimerHandle;

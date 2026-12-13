@@ -53,6 +53,8 @@ void UProjectilePoolSubsystem::SpawnPoolofMunition(FName MunitionID, int32 PoolS
 		PoolEntry.PooledProjectiles.Add(NewProjectile);
 		//Projectile->RuntimeContext = nullptr; // Clear runtime context
 	}
+	TSoftObjectPtr<UNiagaraSystem> ImpactVFX = UBS2FunctionLibrary::GetDataSubsystem(this)->GetMunitionDataRow(MunitionID)->MunitionVisualData.ImpactVFX;
+	ImpactVFXCache.Add(MunitionID, ImpactVFX.LoadSynchronous());
 	ProjectileObjectPools.Add(MunitionID, PoolEntry);
 }
 

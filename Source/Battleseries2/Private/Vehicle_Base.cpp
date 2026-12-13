@@ -406,12 +406,10 @@ void AVehicle_Base::Init_VehicleData()			//(load vehicle data)
 	VehicleTypeDefintion = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->VehicleTypeDefintions.Find(VehicleData->Vehicle_Type);
 
 	//2. Asynchronously load assets (mesh, anim class)
-	TArray<FSoftObjectPath> AssetsToLoad;
-	AssetsToLoad.Add(VehicleData->Vehicle_Mesh.ToSoftObjectPath());
-	AssetsToLoad.Add(VehicleData->Anim_Class.ToSoftObjectPath());
-	
-	FStreamableManager* StreamableManager = Cast<UGameInstance_Base>(UGameplayStatics::GetGameInstance(this))->GetStreamableManager();
-	StreamableManager->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AVehicle_Base::Init_DetermineVehicleBuildBehavior));
+	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(VehicleData->Vehicle_Mesh, VehicleData->Anim_Class);
+	//AssetsToLoad.Add(VehicleData->Vehicle_Mesh.ToSoftObjectPath());
+	//AssetsToLoad.Add(VehicleData->Anim_Class.ToSoftObjectPath());
+	UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad, FStreamableDelegate::CreateUObject(this, &AVehicle_Base::Init_DetermineVehicleBuildBehavior));
 }
 
 void AVehicle_Base::Init_DetermineVehicleBuildBehavior()

@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "UObject/NoExportTypes.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/AssetManager.h"
 #include "Engine/DataTable.h"
 #include "Data/Vehicles/Data_Vehicle.h"
 #include "Data/Items/Weapons/WeaponTypes.h"
@@ -16,6 +18,7 @@ class UProjectilePoolSubsystem;
 class IVehicleDataAccessor;
 class AProjectile_Base;
 
+// free function in a namespace: belongs to nothing (including this class)
 UCLASS()
 class BATTLESERIES2_API UBS2FunctionLibrary : public UBlueprintFunctionLibrary
 {
@@ -28,6 +31,7 @@ public:
 	static float MetersToUU(float Meters) { return Meters * 100.f; }
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
 	static float UUToMeters(float UU) { return UU / 100.f; }
+	
     UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
     static bool PerformSphereTraceMulti(const UObject* WorldContextObject, const FTransform StartTransform, TArray<FHitResult>& OutHits, TArray<AActor*> ActorsToIgnore, float Radius, float Distance, bool Debug);
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
@@ -43,8 +47,39 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
 	static FTransform GetSightOffset(UAnimInstance* AnimInstance, FTransform SightTransform, float CameraDistance, FTransform CameraTransform);
 	
+#pragma region SoftPath Gathering
+	// --- Soft path gathering (C++ only, no UFUNCTION: templates can't be reflected) ---
+	static void AppendPath(TArray<FSoftObjectPath>& Out, const FSoftObjectPath& Path)
+	{
+		if (Path.IsValid()) { Out.AddUnique(Path); }
+	}
 
+	template<typename T>
+	static void AppendPath(TArray<FSoftObjectPath>& Out, const TSoftObjectPtr<T>& Asset)
+	{
+		if (!Asset.IsNull()) { Out.AddUnique(Asset.ToSoftObjectPath()); }
+	}
 
+	template<typename T>
+	static void AppendPath(TArray<FSoftObjectPath>& Out, const TSoftClassPtr<T>& Class)
+	{
+		if (!Class.IsNull()) { Out.AddUnique(Class.ToSoftObjectPath()); }
+	}
+
+	template<typename T>
+	static void AppendPath(TArray<FSoftObjectPath>& Out, const TArray<T>& Assets)
+	{
+		for (const T& Asset : Assets) { AppendPath(Out, Asset); }
+	}
+
+	template<typename... TAssets>
+	static TArray<FSoftObjectPath> GatherPaths(const TAssets&... Assets)	// "TAssets&..." = function parameter pack: any number of ARGUMENTS, one per type 
+	{
+		TArray<FSoftObjectPath> Out;
+		(AppendPath(Out, Assets), ...);
+		return Out;
+	}
+#pragma endregion
 	
 	UFUNCTION(BlueprintCallable, Category = "Vehicle|HUD")
     static void ConvertNamesToVehicleTypes(const TArray<FName>& VehicleTypeNames, TArray<EVehicleType>& OutVehicleTypes);
@@ -62,6 +97,7 @@ public:
     static USaveSubsystem* GetSaveSubsystem(const UObject* WorldContextObject);
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Subsystems")
     static UProjectilePoolSubsystem* GetProjectileSystem(const UObject* WorldContextObject);
+	static FStreamableManager* GetStreamableManager(const UObject* WorldContextObject);
 #pragma endregion
 	
     static IVehicleDataAccessor* GetVehicleAccessor(AActor* TargetActor);
@@ -70,9 +106,9 @@ public:
 	static UCameraComponent* CreateAndAttachCamera(UObject* Owner, USceneComponent* AttachTarget, FName SocketName);
 	UFUNCTION(Category = "Battleseries")
 	static TWeakObjectPtr<UStaticMeshComponent> CreateAndAttachStaticMesh(UObject* Owner, USceneComponent* AttachTarget, UStaticMesh* Mesh, FName SocketName, EFirstPersonPrimitiveType FPPrimitiveType, ECollisionEnabled::Type CollisionEnabled, bool CastShadow);
+	
 	UFUNCTION(Category = "Battleseries")
 	static TWeakObjectPtr<USceneCaptureComponent2D> CreateAndAttach2DSCCOfClass(TSubclassOf<USceneCaptureComponent2D> CaptureClass, UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None);
-	
 	template <typename T = USceneCaptureComponent2D>
 	static T* CreateAndAttach2DSCC(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, UTextureRenderTarget2D* TextureRenderTarget, ESceneCaptureSource CaptureSource, bool bCaptureEveryFrame, FName OpticID = NAME_None)
 	{

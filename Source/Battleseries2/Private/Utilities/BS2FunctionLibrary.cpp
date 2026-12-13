@@ -12,7 +12,7 @@
 #include "Data/Items/Weapons/WeaponTypes.h"
 #include "Data/Items/Weapons/ProjectileTypes.h"
 #include "Utilities/BS2FunctionLibrary.h"
-
+#include "Utilities/GameInstance_Base.h"
 #include "Vehicle_Base.h"
 #include "Utilities/DataManagerSubsystem.h"
 #include "Utilities/ProjectilePoolSubsystem.h"
@@ -175,6 +175,12 @@ USaveSubsystem* UBS2FunctionLibrary::GetSaveSubsystem(const UObject* WorldContex
 UProjectilePoolSubsystem* UBS2FunctionLibrary::GetProjectileSystem(const UObject* WorldContextObject)
 {
 	return WorldContextObject->GetWorld()->GetSubsystem<UProjectilePoolSubsystem>();
+}
+
+FStreamableManager* UBS2FunctionLibrary::GetStreamableManager(const UObject* WorldContextObject)
+{
+	FStreamableManager* StreamableManager = Cast<UGameInstance_Base>(UGameplayStatics::GetGameInstance(WorldContextObject))->GetStreamableManager();
+	return StreamableManager;
 }
 
 IVehicleDataAccessor* UBS2FunctionLibrary::GetVehicleAccessor(AActor* TargetActor)

@@ -5,6 +5,7 @@
 #include "ProjectilePoolSubsystem.generated.h"
 
 class AProjectile_Base;
+class UNiagaraSystem;
 struct FSimMunition_Runtime;
 
 /**
@@ -37,9 +38,9 @@ public:
     //default pool size per projectile type
     UPROPERTY(EditAnywhere, BlueprintReadWrite)
     int32 DefaultPoolSize = 100;
-
     UPROPERTY(EditAnywhere, BlueprintReadWrite)
     TArray<FSimMunition_Runtime> SimulatedProjectiles;
+    TSharedPtr<FStreamableHandle> MunitionAssetsHandle;   
 
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
