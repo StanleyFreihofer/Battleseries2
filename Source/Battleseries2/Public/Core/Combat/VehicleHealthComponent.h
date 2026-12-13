@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/StreamableManager.h"
 #include "Data/Core/Combat/CombatTypes.h"
 #include "Utilities/I_VehicleDataAccessor.h"
 #include "VehicleHealthComponent.generated.h"
@@ -51,6 +52,9 @@ protected:
 	
 private:
 	IVehicleDataAccessor* OwnerDataAccessor;
+	
+	//keeps destroyed mesh + fireball + fire FX loaded for as long as this vehicle exists
+	TSharedPtr<FStreamableHandle> DestroyedAssetsHandle;
 	
 	int32 CurrentLODStep = 0;
 };

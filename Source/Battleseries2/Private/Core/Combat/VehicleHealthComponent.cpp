@@ -1,8 +1,8 @@
 ﻿
 #include "Core/Combat/VehicleHealthComponent.h"
-
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "Vehicle_Base.h"
 #include "Utilities/BS2FunctionLibrary.h"
 #include "Utilities/DataManagerSubsystem.h"
 #include "Data/Vehicles/VehicleDefaults.h"
@@ -24,12 +24,17 @@ void UVehicleHealthComponent::BeginPlay()
 void UVehicleHealthComponent::Init_VehicleHealth(float StartingHealth)
 {
 	VehicleHealthState.BaseHealthState.CurrentHealth = StartingHealth;
+	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(OwnerDataAccessor->GetVehicleData().DestroyedMesh, OwnerDataAccessor->GetVehicle().VehicleTypeDefintion->VehicleCombatDefinition.InitialFireballFX, OwnerDataAccessor->GetVehicle().VehicleTypeDefintion->VehicleCombatDefinition.ExplosionFX,  UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->FireFX);
+	if (!AssetsToLoad.IsEmpty())
+	{
+		DestroyedAssetsHandle = UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad);
+	}
 }
 
 void UVehicleHealthComponent::HandleVehicleDestroyed()
 {
 	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = OwnerDataAccessor->GetMesh();
-	TObjectPtr<UStaticMesh> DestroyedMesh = UBS2FunctionLibrary::GetDataSubsystem(GetOwner())->GetVehicleDataRow(OwnerDataAccessor->GetVehicleID())->DestroyedMesh.LoadSynchronous();
+	TObjectPtr<UStaticMesh> DestroyedMesh = UBS2FunctionLibrary::GetDataSubsystem(GetOwner())->GetVehicleDataRow(OwnerDataAccessor->GetVehicleID())->DestroyedMesh.Get();
 	if (!DestroyedMesh.Get())	{return; }
 	UMaterialInterface* DestroyedMaterial = DestroyedMesh->GetMaterial(0);   
 	if (VehicleHealthState.DestroyedMesh.Get())		{return;}
@@ -44,7 +49,7 @@ void UVehicleHealthComponent::HandleVehicleDestroyed()
 	TArray<TSoftObjectPtr<UNiagaraSystem>> DestroyFXs = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->VehicleTypeDefintions.Find(OwnerDataAccessor->GetVehicleData().Vehicle_Type)->VehicleCombatDefinition.InitialFireballFX;
 	int32 RandomIndex = FMath::RandRange(0, DestroyFXs.Num() - 1);
 	TSoftObjectPtr<UNiagaraSystem> DestroyFX = DestroyFXs[RandomIndex];
-	TObjectPtr<UNiagaraSystem> Explosion = DestroyFX.LoadSynchronous();
+	TObjectPtr<UNiagaraSystem> Explosion = DestroyFX.Get();
 	UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Explosion, GetOwner()->GetActorLocation(), GetOwner()->GetActorRotation());
 	
 	VehicleMeshComponent->SetMaterial(0, DestroyedMaterial);
@@ -96,7 +101,7 @@ void UVehicleHealthComponent::RevealDestroyedVehicle()
 		int32 RandBoneIdx = FMath::RandRange(0, BoneNames.Num() - 1);
 		FName RandBoneName = BoneNames[RandBoneIdx];
 		int32 RandFXIdx = FMath::RandRange(0, FireFXs.Num() - 1);
-		TObjectPtr<UNiagaraSystem> FireFX = FireFXs[RandFXIdx].LoadSynchronous();
+		TObjectPtr<UNiagaraSystem> FireFX = FireFXs[RandFXIdx].Get();
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), FireFX, VehicleMeshComponent->GetBoneLocation(RandBoneName));
 	}
 }
