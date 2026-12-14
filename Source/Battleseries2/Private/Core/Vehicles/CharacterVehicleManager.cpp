@@ -116,7 +116,7 @@ void UCharacterVehicleManager::PhysicallyEnterVehicle()
 	{
 		Character->LoadoutManager->UpdateWeaponCollision(ECC_Vehicle, ECR_Ignore, i);
 	}
-	Character->LoadoutManager->UpdateWeaponSlotVisibility(Character->LoadoutManager->GetCII(), true);
+	Character->LoadoutManager->UpdateCurrentItemVisibility(true);		//weapon OR gadget, whichever is held
 	for (int32 G = 0; G < GetOwnerCharacter()->LoadoutManager->GetNumGadgets(); G++)
 	{
 		Character->LoadoutManager->UpdateGadgetCollision(ECC_Vehicle, ECR_Ignore, G);
@@ -190,7 +190,7 @@ void UCharacterVehicleManager::PhysicallyExitVehicle()
 	Character->GetMesh()->SetCollisionResponseToChannel(ECollisionChannel::ECC_Vehicle, ECollisionResponse::ECR_Block);
 	Character->FPLegs->SetHiddenInGame(false);
 	Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);		//make this more dynamic (are we falling out of ejecting from a jet for example)
-	Character->LoadoutManager->UpdateWeaponSlotVisibility(Character->LoadoutManager->GetCII(), false);
+	Character->LoadoutManager->UpdateCurrentItemVisibility(false);		//weapon OR gadget, whichever is held
 	Character->FPCamera->bUsePawnControlRotation = true;
 	Character->bUseControllerRotationYaw = true;
 	Character->FPArmsSpringArm->bUsePawnControlRotation = true;

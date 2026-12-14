@@ -518,13 +518,13 @@ void ULoadoutManager::UpdateScopeCamera(EAttachmentSlot ScopeSlot)
 			AttachComponent = GetCurrentAttachmentInSlot(ScopeSlot).SpawnedAttachment.Get();
 			break;
 		default:
-			AttachComponent = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponMesh.Get();
+			AttachComponent = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponMesh.Get();
 	}
 	Loadout.WeaponSystem.ScopeCamera->AttachToComponent(AttachComponent, FAttachmentTransformRules(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, true), FName("PIP"));
 
-	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates.Find(ScopeSlot))
+	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates.Find(ScopeSlot))
 	{
-		FWeaponAttachmentState& WeaponAttachmentState = *Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates.Find(ScopeSlot);
+		FWeaponAttachmentState& WeaponAttachmentState = *Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates.Find(ScopeSlot);
 		if (!WeaponAttachmentState.SpawnedAttachment.IsValid() || !WeaponAttachmentState.SpawnedAttachment->GetStaticMesh())	{ return; }
 		if (WeaponAttachmentState.BaseAttachmentState.AttachmentID == NAME_None)	{return;}
 		int32 PIPMatIndex = UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(WeaponAttachmentState.BaseAttachmentState.AttachmentID)->WeaponSightData.PIPMaterialIndex;
@@ -669,6 +669,18 @@ void ULoadoutManager::UpdateGadgetVisibility(int32 GadgetIndex, bool Hide)
 	Loadout.Gadgets[GadgetIndex].HeldMesh_FP->SetHiddenInGame(Hide);
 }
 
+void ULoadoutManager::UpdateCurrentItemVisibility(bool Hide)
+{
+	if (const int32 WeaponIndex = GetCurrentWeaponIndex(); WeaponIndex != INDEX_NONE)
+	{
+		UpdateWeaponSlotVisibility(WeaponIndex, Hide);
+	}
+	else if (const int32 GadgetIndex = GetCurrentGadgetIndex(); GadgetIndex != INDEX_NONE)
+	{
+		UpdateGadgetVisibility(GadgetIndex, Hide);
+	}
+}
+
 #pragma endregion
 
 #pragma endregion
@@ -715,7 +727,7 @@ void ULoadoutManager::ApplyWeaponStateModifiers(const TMap<EWeaponStateType, FWe
 			}
 		}
 	}
-	if (GetOwnerCharacter()->IsLocalHuman())
+	if (GetOwnerCharacter()->IsLocalHuman() && HasCurrentWeapon())		//ammo HUD only shows a held weapon (resupply can happen while holding a gadget)
 	{
 		FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
@@ -758,6 +770,7 @@ void ULoadoutManager::StartAim()
 
 void ULoadoutManager::StopAim()
 {
+	if (!HasCurrentWeapon()) { return; }		//input release can arrive while a gadget is held
 	HandleScopeHUD(false);
 	const FInfantryWeaponAimData& AimData = GetCurrentWeaponStaticData()->InfantryWeaponAimData;
 
@@ -802,6 +815,7 @@ void ULoadoutManager::HandleScopeHUD(bool TurnOn)
 
 void ULoadoutManager::WeaponRangefinder()
 {
+	if (!HasCurrentWeapon()) { return; }		//timer can still fire on the frame we switch to a gadget
 	FHitResult OutHit = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData;
 	FTransform CamTransform = GetOwnerCharacter()->FPCamera->GetComponentTransform();
 	bool LockOn = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability != EHomingCapability::NoHoming;
@@ -815,8 +829,7 @@ void ULoadoutManager::WeaponRangefinder()
 		Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData = OutHit;
 	}
 
-	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsEmpty())	{ return;}
-	TWeakObjectPtr<USkeletalMeshComponent>& WeaponMesh = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponMesh;
+	TWeakObjectPtr<USkeletalMeshComponent>& WeaponMesh = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponMesh;
 	Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.MuzzleAimDirections[0] = UBS2FunctionLibrary::GetAimDirectionFromMuzzle(OutHit, FName("Muzzle"), WeaponMesh);
 }
 
@@ -841,7 +854,7 @@ void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 			FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
 			UAudioComponent* WAC = Loadout.WeaponSystem.WeaponAudioComponent.Get();
 			const bool bUpdateHUD = GetOwnerCharacter()->IsLocalHuman();
-			const int32 WeaponIndex = GetCII();
+			const int32 WeaponIndex = GetCurrentWeaponIndex();
 
 			FHitResult LockOnHit;
 			if (CombatState.isAiming && UBS2FunctionLibrary::GetLockOnTrace(OutHits, LockOnHit, StaticHomingData))
@@ -1086,6 +1099,7 @@ void ULoadoutManager::CeaseFire()
 {
 	//just because fire is ceased, it SHOULD NOT be assumed that weapon cannot fire
 	CombatState.isAttemptingToFire = false;
+	if (!HasCurrentWeapon()) { return; }		//input release can arrive while a gadget is held
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 	
 	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_StopFire"));
@@ -1220,7 +1234,7 @@ void ULoadoutManager::ReloadWeapon()
 {
 	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
-	int32 WeaponIndex = GetCII();
+	int32 WeaponIndex = GetCurrentWeaponIndex();
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 	const FInfantryWeaponData* StaticWeaponData = GetCurrentWeaponStaticData();
 	FInfantryWeaponState& InfantryWeaponState_FP = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex];
@@ -1376,24 +1390,14 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 
 	ELoadoutSlot OldLoadoutSlot = Loadout.CurrentSlot;
 
-	int32 OldRawPosition = GetArrayIndex(OldLoadoutSlot);
-	int32 NewItemIndex = GetArrayIndex(NewLoadoutSlot);
-	ECharacterItemType OldItemType = GetCategoryForSlot(OldLoadoutSlot);
-	ECharacterItemType NewItemType = GetCategoryForSlot(NewLoadoutSlot);
-	
-	if (OldItemType == ECharacterItemType::Gadget)
-	{
-		OldItemType = GetActualGadgetItemType(OldRawPosition);
-	}
-	if (NewItemType == ECharacterItemType::Gadget)
-	{
-		NewItemType = GetActualGadgetItemType(NewItemIndex);
-	}
-	
-	// NOW that OldItemType is resolved, get the TRUE resolved index 
-	NewItemIndex = (NewItemType == ECharacterItemType::Weapon) ? GetWeaponIndexForSlot(NewLoadoutSlot) : GetGadgetIndexForSlot(NewLoadoutSlot);
-	Loadout.PreviousItemIndex = (OldItemType == ECharacterItemType::Weapon) ? GetWeaponIndexForSlot(OldLoadoutSlot) : GetGadgetIndexForSlot(OldLoadoutSlot);
-	
+	//what each slot ACTUALLY holds (a gadget slot can hold a weapon) and where it lives
+	const FResolvedSlot OldResolved = ResolveSlot(OldLoadoutSlot);
+	const FResolvedSlot NewResolved = ResolveSlot(NewLoadoutSlot);
+	const ECharacterItemType OldItemType = OldResolved.ActualType;
+	const ECharacterItemType NewItemType = NewResolved.ActualType;
+	const int32 NewItemIndex = NewResolved.ResolvedArrayIndex;
+	Loadout.PreviousItemIndex = OldResolved.ResolvedArrayIndex;
+
 	switch (NewItemType)
 	{
 		case ECharacterItemType::Weapon:
@@ -1402,6 +1406,8 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 		case ECharacterItemType::Gadget:
 			if (!Loadout.Gadgets.IsValidIndex(NewItemIndex))	{ return;	}
 			break;
+		default:
+			return;		//grenade/melee not implemented yet
 	}
 	
 	if (NewItemType == ECharacterItemType::Gadget)
@@ -1472,30 +1478,18 @@ void ULoadoutManager::TransitionFromItem(int32 PreviousItemIndex, ECharacterItem
 void ULoadoutManager::TransitionToItem()
 {
 	//basically equip for everything non-anim related
-	int32 ItemIndex;
-	switch (Loadout.CurrentSlot)
+	//weapon-gadgets resolve to Weapon, so they equip the same as any other weapon
+	const FResolvedSlot Current = ResolveSlot(Loadout.CurrentSlot);
+	switch (Current.ActualType)
 	{
-		case ELoadoutSlot::PrimaryWeapon:
-		case ELoadoutSlot::SecondaryWeapon:
-			ItemIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
-			EquipWeapon(ItemIndex, false);
+		case ECharacterItemType::Weapon:
+			EquipWeapon(Current.ResolvedArrayIndex, false);
 			break;
-		case ELoadoutSlot::Gadget1:
-		case ELoadoutSlot::Gadget2:
-		case ELoadoutSlot::Gadget3:
-			ItemIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
-			if (ItemIndex == INDEX_NONE)
-			{
-				//equip gadget
-				ItemIndex = GetGadgetIndexForSlot(Loadout.CurrentSlot);
-				EquipGadget(ItemIndex);
-			}
-			else
-			{
-				//equip weapon gadget works the same as any other weapon
-				EquipWeapon(ItemIndex, false);
-			}
+		case ECharacterItemType::Gadget:
+			EquipGadget(Current.ResolvedArrayIndex);
 			break;
+		default:
+			break;		//grenade/melee not implemented yet
 	}
 }
 
@@ -1626,16 +1620,10 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 	FPArmsAnimInstance->Montage_Play(FPEquipWeaponMontage.Get(), 1.0f);
 	IAnims::Execute_OnEquipWeapon_FP(FPArmsAnimInstance.Get(), AnimData.FPWeaponAnimData);
 	
-	/**
-	if (!StaticWeaponDataCache[WeaponIndex]->InfantryWeaponAmmoData.ProjectileBoneToHide.IsNone())
-	{
-		InfantryWeaponState_FP.WeaponMesh->HideBoneByName(StaticWeaponDataCache[WeaponIndex]->InfantryWeaponAmmoData.ProjectileBoneToHide, EPhysBodyOp::PBO_None);
-	}
-	**/
 	const bool& bMagnifierUp = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponScopeState.bScopeAccessoryEngaged;		/* engaged && accessory is Flip */;
 	UpdateScopeCamera(bMagnifierUp ? EAttachmentSlot::ScopeAccessory : EAttachmentSlot::Scope);
 	
-	FWeaponState& CurrentWeapon = GetBaseWeaponState(GetCII());
+	FWeaponState& CurrentWeapon = GetBaseWeaponState(GetCurrentWeaponIndex());
 	CurrentWeapon.isEquipped = true;
 	CombatState.isSwitchingItems = false;
 	if (GetOwnerCharacter()->IsLocalHuman())
@@ -1978,10 +1966,11 @@ void ULoadoutManager::HandleDeployGadgetInput()
 
 void ULoadoutManager::OnEquipGadget_BlendOut(UAnimMontage* Montage, bool bInterrupted)
 {
-	int32 GadgetIndex = GetCII();
+	CombatState.isSwitchingItems = false;		//before the early-out, so a bad index can never lock switching
+	int32 GadgetIndex = GetCurrentGadgetIndex();
+	if (GadgetIndex == INDEX_NONE) { return; }
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
-	CombatState.isSwitchingItems = false;
 	
 	if (GadgetData.GadgetType == EGadgetType::Vehicle && GadgetState.ActivePlacedInstances.Num() > 0)
 	{
@@ -1999,9 +1988,8 @@ void ULoadoutManager::OnEquipGadget_BlendOut(UAnimMontage* Montage, bool bInterr
 
 void ULoadoutManager::StartDeployGadget()
 {
-	if (GetCategoryForSlot(Loadout.CurrentSlot) != ECharacterItemType::Gadget)	{ return;}
-	int32 GadgetIndex = GetCII();
-	if (!Loadout.Gadgets.IsValidIndex(GadgetIndex)) { return; }   // INDEX_NONE when the slot is really a weapon//if (GetActualGadgetItemType(GadgetIndex) == ECharacterItemType::Weapon)	{  return; }
+	int32 GadgetIndex = GetCurrentGadgetIndex();
+	if (GadgetIndex == INDEX_NONE) { return; }		//current slot doesn't hold a real gadget (weapon-gadget, empty, still loading)
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
 	if (GadgetData.GadgetType == EGadgetType::Vehicle && !GadgetState.ActivePlacedInstances.IsEmpty())	{return;}		//if this gadget is a vehicle & there's 1 deployed, dont deploy another
@@ -2031,7 +2019,8 @@ void ULoadoutManager::DeployGadgetType()
 {
 	//this gadget is NOT a weapon 
 	//this is to place/deploy instances of the gadget (place c4, throw down crate, etc)
-	int32 GadgetIndex = GetCII();
+	int32 GadgetIndex = GetCurrentGadgetIndex();
+	if (GadgetIndex == INDEX_NONE) { return; }
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
 	
@@ -2106,8 +2095,8 @@ void ULoadoutManager::UseGadget()
 	//better word is "Activate"?
 	//gadget is NOT a weapon
 	//calls whatever event on every active placed instance (detonate c4 or control drone for example)
-	if (GetIsCurrentSlotActuallyGadget() == false)	{ return; }
-	int32 GadgetIndex = GetCII();
+	int32 GadgetIndex = GetCurrentGadgetIndex();
+	if (GadgetIndex == INDEX_NONE) { return; }	
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
 	
@@ -2156,7 +2145,8 @@ void ULoadoutManager::UseGadget()
 
 void ULoadoutManager::OnDeployedVehicleGadgetReady()
 {
-	int32 GadgetIndex = GetCII();
+	int32 GadgetIndex = GetCurrentGadgetIndex();
+	if (GadgetIndex == INDEX_NONE) { return; }
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
 	TObjectPtr<AVehicle_Base> VehicleGadget = Cast<AVehicle_Base>(GadgetState.ActivePlacedInstances[0]);
 	check (VehicleGadget);
@@ -2178,6 +2168,8 @@ int32 ULoadoutManager::GetNumGadgets()
 	return Loadout.Gadgets.Num();
 }
 
+#pragma region SlotGetters
+
 ECharacterItemType ULoadoutManager::GetCategoryForSlot(ELoadoutSlot LoadoutSlot)
 {
 	switch (LoadoutSlot)
@@ -2197,108 +2189,73 @@ ECharacterItemType ULoadoutManager::GetCategoryForSlot(ELoadoutSlot LoadoutSlot)
 	return ECharacterItemType::Weapon;
 }
 
-int32 ULoadoutManager::GetArrayIndex(ELoadoutSlot LoadoutSlot)
+FResolvedSlot ULoadoutManager::ResolveSlot(ELoadoutSlot LoadoutSlot)
 {
-	//raw slot position
+	//single source of truth for "what does this slot actually hold and where does it live"
 	switch (LoadoutSlot)
 	{
-		case ELoadoutSlot::PrimaryWeapon:   return 0;
-		case ELoadoutSlot::SecondaryWeapon: return 1;
-		case ELoadoutSlot::Gadget1:         return 0;
-		case ELoadoutSlot::Gadget2:         return 1;
-		case ELoadoutSlot::Gadget3:         return 2;
-		default:                            return 0; // Grenade, Melee — single-item categories
+		case ELoadoutSlot::PrimaryWeapon:			return FResolvedSlot(ECharacterItemType::Weapon, 0);		//return MakeResolvedSlot(ECharacterItemType::Weapon, 0);
+		case ELoadoutSlot::SecondaryWeapon:			return FResolvedSlot(ECharacterItemType::Weapon, 1);						//MakeResolvedSlot(ECharacterItemType::Weapon, 1);
+		case ELoadoutSlot::Gadget1:
+		case ELoadoutSlot::Gadget2:
+		case ELoadoutSlot::Gadget3:
+		{
+			//position within the gadget slots (Gadget1 = 0, Gadget2 = 1, Gadget3 = 2), resolved in Init_Loadout
+			const int32 GadgetSlotPosition = static_cast<int32>(LoadoutSlot) - static_cast<int32>(ELoadoutSlot::Gadget1);
+			if (Loadout.ResolvedGadgetSlots.IsValidIndex(GadgetSlotPosition))
+			{
+				return Loadout.ResolvedGadgetSlots[GadgetSlotPosition];
+			}
+			return FResolvedSlot(ECharacterItemType::Gadget, INDEX_NONE);	//class has fewer gadgets than this slot
+		}
+		default:
+			return FResolvedSlot(GetCategoryForSlot(LoadoutSlot), INDEX_NONE);	//grenade/melee: not implemented yet
 	}
 }
 
 int32 ULoadoutManager::GetWeaponIndexForSlot(ELoadoutSlot LoadoutSlot)
 {
-	//GETS THE WEAPON INDEX FOR GADGETS THAT ARE ACTUALLY WEAPONS (gadget weapons)
-	switch (LoadoutSlot)
-	{
-		case ELoadoutSlot::PrimaryWeapon:   return 0;
-		case ELoadoutSlot::SecondaryWeapon: return 1;
-		case ELoadoutSlot::Gadget1:         
-		case ELoadoutSlot::Gadget2:
-		case ELoadoutSlot::Gadget3:
-		{
-			int32 RawSlotPosition = GetArrayIndex(LoadoutSlot);
-			const FResolvedGadgetSlot& ResolvedGadgetSlot = Loadout.ResolvedGadgetSlots[RawSlotPosition];
-			return (ResolvedGadgetSlot.ActualType == ECharacterItemType::Weapon) ? ResolvedGadgetSlot.ResolvedArrayIndex : INDEX_NONE;
-		}
-		
-		default: return INDEX_NONE;
-	}
+	const FResolvedSlot Resolved = ResolveSlot(LoadoutSlot);
+	return (Resolved.ActualType == ECharacterItemType::Weapon) ? Resolved.ResolvedArrayIndex : INDEX_NONE;
 }
 
 int32 ULoadoutManager::GetGadgetIndexForSlot(ELoadoutSlot LoadoutSlot)
 {
-	int32 SlotPosition = GetArrayIndex(LoadoutSlot);
-	if (Loadout.ResolvedGadgetSlots.IsValidIndex(SlotPosition))
-	{
-		const FResolvedGadgetSlot& ResolvedGadgetSlot = Loadout.ResolvedGadgetSlots[SlotPosition];
-		return (ResolvedGadgetSlot.ActualType == ECharacterItemType::Gadget) ? ResolvedGadgetSlot.ResolvedArrayIndex : INDEX_NONE;
-	}
-
-	return INDEX_NONE;
-}
-
-ECharacterItemType ULoadoutManager::GetActualGadgetItemType(int32 RawGadgetSlotIndex)
-{
-	return Loadout.ResolvedGadgetSlots.IsValidIndex(RawGadgetSlotIndex) ? Loadout.ResolvedGadgetSlots[RawGadgetSlotIndex].ActualType : ECharacterItemType::Gadget;
+	const FResolvedSlot Resolved = ResolveSlot(LoadoutSlot);
+	return (Resolved.ActualType == ECharacterItemType::Gadget) ? Resolved.ResolvedArrayIndex : INDEX_NONE;
 }
 
 bool ULoadoutManager::GetIsCurrentSlotActuallyWeapon()
 {
-	ECharacterItemType SlotCategory = GetCategoryForSlot(Loadout.CurrentSlot);
-	if (SlotCategory == ECharacterItemType::Weapon)
-	{
-		return true;
-	}
-	int32 RawSlotPosition = GetArrayIndex(Loadout.CurrentSlot);
-	ECharacterItemType ActualType = GetActualGadgetItemType(RawSlotPosition);
-	
-	return ActualType == ECharacterItemType::Weapon;
+	return GetWeaponIndexForSlot(Loadout.CurrentSlot) != INDEX_NONE;
 }
 
 bool ULoadoutManager::GetIsCurrentSlotActuallyGadget()
 {
-	ECharacterItemType SlotCategory = GetCategoryForSlot(Loadout.CurrentSlot);
-	ECharacterItemType ActualType = ECharacterItemType::Gadget;
-	if (SlotCategory == ECharacterItemType::Gadget)
-	{
-		int32 RawSlotPosition = GetArrayIndex(Loadout.CurrentSlot);
-		ActualType = GetActualGadgetItemType(RawSlotPosition);
-		return ActualType == ECharacterItemType::Gadget;
-	}
-	return false;
+	return GetGadgetIndexForSlot(Loadout.CurrentSlot) != INDEX_NONE;
 }
 
 int32 ULoadoutManager::GetCII()
 {
-	//returns the index of a certain list (weapon or gadget
-	int32 ItemIndex = INDEX_NONE;
-	ECharacterItemType CurrentItemType = GetCategoryForSlot(Loadout.CurrentSlot);
-	if (CurrentItemType == ECharacterItemType::Gadget)
-	{
-		CurrentItemType = GetActualGadgetItemType(GetArrayIndex(Loadout.CurrentSlot));
-	}
-	
-	switch (CurrentItemType)
-	{
-	case ECharacterItemType::Weapon:
-		ItemIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
-		break;
-	case ECharacterItemType::Gadget:
-		ItemIndex = GetGadgetIndexForSlot(Loadout.CurrentSlot);
-		break;
-	default:
-		ItemIndex = INDEX_NONE;
-		break;
-	}
-	
-	return ItemIndex;
+	//index of the current item in WHICHEVER list it resolved to. only meaningful if you also know the type
+	return ResolveSlot(Loadout.CurrentSlot).ResolvedArrayIndex;
 }
+
+int32 ULoadoutManager::GetCurrentWeaponIndex()
+{
+	if (!isInitialized) { return INDEX_NONE; }		//loadout still loading (see Init_Loadout)
+	const int32 WeaponIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
+	return Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(WeaponIndex) ? WeaponIndex : INDEX_NONE;
+}
+
+int32 ULoadoutManager::GetCurrentGadgetIndex()
+{
+	if (!isInitialized) { return INDEX_NONE; }		//loadout still loading (see Init_Loadout)
+	const int32 GadgetIndex = GetGadgetIndexForSlot(Loadout.CurrentSlot);
+	return Loadout.Gadgets.IsValidIndex(GadgetIndex) ? GadgetIndex : INDEX_NONE;
+}
+
+#pragma endregion
 
 int32 ULoadoutManager::GetMaxMagSize(int32 WeaponIndex)
 {
@@ -2365,9 +2322,11 @@ FName ULoadoutManager::GetDecorativeSocketName(int32 Index, TWeakObjectPtr<USkel
 	return NAME_None;
 }
 
+#pragma region AimGetters
+
 USceneComponent* ULoadoutManager::GetActiveAimpointSource()
 {
-	if (!isInitialized) { return nullptr; }		//loadout still loading (see Init_Loadout)
+	if (!HasCurrentWeapon()) { return nullptr; }		//still loading, or current slot isn't a weapon (gadget held)
 	FInfantryWeaponState& WeaponState = GetCurrentInfantryWeaponState_FP();
 
 	// priority: scope > rear sight > weapon's own (integrated irons)
@@ -2392,7 +2351,7 @@ USceneComponent* ULoadoutManager::GetActiveAimpointSource()
 
 EAttachmentSlot ULoadoutManager::GetActiveAimpointSourceType()
 {
-	if (!isInitialized) { return EAttachmentSlot::RearSight; }		//loadout still loading (see Init_Loadout)
+	if (!HasCurrentWeapon()) { return EAttachmentSlot::RearSight; }		//still loading, or current slot isn't a weapon (gadget held)
 	FInfantryWeaponState& WeaponState = GetCurrentInfantryWeaponState_FP();
 
 	// priority: scope > rear sight > weapon's own (integrated irons)
@@ -2418,7 +2377,7 @@ EAttachmentSlot ULoadoutManager::GetActiveAimpointSourceType()
 
 float ULoadoutManager::GetCurrentCycleSightSpeed()
 {
-	if (!isInitialized) { return 1.f; }		//loadout still loading (see Init_Loadout)
+	if (!HasCurrentWeapon()) { return 1.f; }		//still loading, or current slot isn't a weapon (gadget held)
 	FName AttachmentID = GetCurrentAttachmentInSlot(GetActiveAimpointSourceType()).BaseAttachmentState.AttachmentID;
 	if (AttachmentID.IsNone()) { return 1.f; }
 	return UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(AttachmentID)->WeaponSightData.FlipDuration;
@@ -2426,7 +2385,7 @@ float ULoadoutManager::GetCurrentCycleSightSpeed()
 
 float ULoadoutManager::GetCurrentScopeAccessoryMagnification()
 {
-	if (!isInitialized) { return 1.f; }		//loadout still loading (see Init_Loadout)
+	if (!HasCurrentWeapon()) { return 1.f; }		//still loading, or current slot isn't a weapon (gadget held)
 	if (!GetCurrentInfantryWeaponState_FP().WeaponScopeState.bScopeAccessoryEngaged) { return 1.f; }
 	const FName& AttachmentID = GetCurrentAttachmentInSlot(EAttachmentSlot::ScopeAccessory).BaseAttachmentState.AttachmentID;
 	if (AttachmentID.IsNone()) { return 1.f; }
@@ -2437,7 +2396,7 @@ float ULoadoutManager::GetCurrentScopeAccessoryMagnification()
 
 FTransform ULoadoutManager::GetSightTransform()
 {
-	if (!isInitialized) { return FTransform::Identity; }		//loadout still loading (see Init_Loadout)
+	if (!HasCurrentWeapon()) { return FTransform::Identity; }		//still loading, or current slot isn't a weapon (gadget held)
 	FInfantryWeaponState& InfantryWeaponState = GetCurrentInfantryWeaponState_FP();	
 	USkeletalMeshComponent* WeaponMesh = InfantryWeaponState.WeaponMesh.Get();
 
@@ -2453,10 +2412,10 @@ FTransform ULoadoutManager::GetSightTransform()
 
 float ULoadoutManager::GetSightDistance()
 {
-	if (!isInitialized) { return 0.f; }		//loadout still loading (see Init_Loadout)
-	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCII()].WeaponID;
+	if (!HasCurrentWeapon()) { return 0.f; }		//still loading, or current slot isn't a weapon (gadget held)
+	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCurrentWeaponIndex()].WeaponID;
 	const float& DefaultSightDistance = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultSightDistance;
-	FInfantryWeaponState& InfantryWeaponState = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()];
+	FInfantryWeaponState& InfantryWeaponState = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()];
 	FName AttachmentID = NAME_None;
 	if (FWeaponAttachmentState* OpticState = InfantryWeaponState.WeaponAttachmentStates.Find(EAttachmentSlot::Scope))
 	{
@@ -2477,17 +2436,19 @@ float ULoadoutManager::GetSightDistance()
 
 void ULoadoutManager::GetAimSpeeds(float& AimInSpeed, float& AimOutSpeed)
 {
-	if (!isInitialized) { AimInSpeed = 1.f; AimOutSpeed = 1.f; return; }		//loadout still loading (see Init_Loadout)
-	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCII()].WeaponID;
+	if (!HasCurrentWeapon()) { AimInSpeed = 1.f; AimOutSpeed = 1.f; return; }		//still loading, or current slot isn't a weapon (gadget held)
+	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCurrentWeaponIndex()].WeaponID;
 	const float& DefaultAimInSpeed = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultAimInSpeed;
 	const float& DefaultAimOutSpeed = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultAimOutSpeed;
-	TMap<EAttachmentSlot, FWeaponAttachmentState>& WeaponAttachmentStates = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates;
+	TMap<EAttachmentSlot, FWeaponAttachmentState>& WeaponAttachmentStates = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates;
 	TArray<FWeaponStatModifierData> ADSModifiers;
 	GetAllAttachmentModifierDataOfTypeForWeapon(WeaponAttachmentStates, EWeaponStat::ADSInSpeed, ADSModifiers);
 	float CurrentAimInSpeed = CalculateFinalStatValue(DefaultAimInSpeed, ADSModifiers);
 	AimInSpeed = CurrentAimInSpeed;
 	AimOutSpeed = DefaultAimOutSpeed;
 }
+
+#pragma endregion
 
 FWeaponAnimData_ArmsReload ULoadoutManager::GetWeaponReloadData_FP(int32 WeaponIndex)
 {
@@ -2559,9 +2520,9 @@ void ULoadoutManager::GetAllAttachmentModifierDataOfTypeForWeapon(TMap<EAttachme
 FWeaponAttachmentState& ULoadoutManager::GetCurrentAttachmentInSlot(EAttachmentSlot Slot)
 {
 	//index can be invalid while the loadout is still loading (see Init_Loadout), Blueprint calls these every frame
-	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsValidIndex(GetCII()) && Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates.Contains(Slot))
+	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsValidIndex(GetCurrentWeaponIndex()) && Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates.Contains(Slot))
 	{
-		return Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()].WeaponAttachmentStates[Slot];
+		return Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates[Slot];
 	}
 	else
 	{
@@ -2585,13 +2546,13 @@ FWeaponState& ULoadoutManager::GetBaseWeaponState(int32 WeaponIndex)
 FInfantryWeaponState& ULoadoutManager::GetCurrentInfantryWeaponState_FP()
 {
 	//index can be invalid while the loadout is still loading (see Init_Loadout), Blueprint calls these every frame
-	if (!Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsValidIndex(GetCII()))
+	if (!Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.IsValidIndex(GetCurrentWeaponIndex()))
 	{
 		static FInfantryWeaponState DefaultInfantryWeaponState;
 		DefaultInfantryWeaponState = FInfantryWeaponState();
 		return DefaultInfantryWeaponState;
 	}
-	return Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCII()];
+	return Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()];
 }
 
 FVector ULoadoutManager::GetAttachmentDefaultOffset(FName WeaponID, EAttachmentSlot Slot, FName AttachmentID)
@@ -2603,9 +2564,9 @@ FVector ULoadoutManager::GetAttachmentDefaultOffset(FName WeaponID, EAttachmentS
 
 FWeaponState* ULoadoutManager::GetCurrentWeaponBaseState()
 {
-	//ASSUMES CURRENT SLOT IS WEAPON
-	FWeaponState* CurrentWeapon = &Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCII()];
-	return CurrentWeapon;
+	//nullptr if the current slot isn't a weapon - callers in weapon-only paths (fire/reload/aim) are guarded by GetIsCurrentSlotActuallyWeapon
+	const int32 WeaponIndex = GetCurrentWeaponIndex();
+	return (WeaponIndex != INDEX_NONE) ? &Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex] : nullptr;
 }
 
 TArray<const FInfantryWeaponData*> ULoadoutManager::GetStaticWeaponData()
@@ -2615,15 +2576,14 @@ TArray<const FInfantryWeaponData*> ULoadoutManager::GetStaticWeaponData()
 
 const FInfantryWeaponData* ULoadoutManager::GetCurrentWeaponStaticData() 
 {
-	//assumes currentitemindex is correct and that current slot is weapon
-	const int32 WeaponIndex = GetCII();
-	const FInfantryWeaponData* StaticWeaponData = StaticWeaponDataCache[WeaponIndex];
-	return StaticWeaponData;
+	//nullptr if the current slot isn't a weapon
+	const int32 WeaponIndex = GetCurrentWeaponIndex();
+	return StaticWeaponDataCache.IsValidIndex(WeaponIndex) ? StaticWeaponDataCache[WeaponIndex] : nullptr;
 }
 
 FInfantryWeaponData ULoadoutManager::GetCurrentWeaponStaticData_BP()
 {
-	if (!isInitialized) { return FInfantryWeaponData(); }		//loadout still loading (see Init_Loadout)
+	if (!HasCurrentWeapon()) { return FInfantryWeaponData(); }		//still loading, or current slot isn't a weapon (gadget held)
 	const FInfantryWeaponData* StaticWeaponData = GetCurrentWeaponStaticData();
 	return *StaticWeaponData;
 }
@@ -2631,13 +2591,13 @@ FInfantryWeaponData ULoadoutManager::GetCurrentWeaponStaticData_BP()
 FWeaponStats_Runtime& ULoadoutManager::GetCurrentWeaponStats()
 {
 	//index can be invalid while the loadout is still loading (see Init_Loadout)
-	if (!Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats.IsValidIndex(GetCII()))
+	if (!Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats.IsValidIndex(GetCurrentWeaponIndex()))
 	{
 		static FWeaponStats_Runtime DefaultWeaponStats;
 		DefaultWeaponStats = FWeaponStats_Runtime();
 		return DefaultWeaponStats;
 	}
-	return Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[GetCII()];
+	return Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[GetCurrentWeaponIndex()];
 }
 
 const TMap<EWeaponStat, ULoadoutManager::FStatTarget>& ULoadoutManager::GetWeaponStatTargets()

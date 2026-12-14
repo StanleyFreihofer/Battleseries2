@@ -110,16 +110,18 @@ struct FOnFootWeaponSystem_Runtime
 	TObjectPtr<USceneCaptureComponent2D> ScopeCamera = nullptr;
 };
 
+//what a loadout slot ACTUALLY holds: which real list (weapons or gadgets) and the index in that list
+//weapon slots always resolve to Weapon; gadget slots can resolve to either (eg. a launcher picked as a gadget lives in the weapon list)
 USTRUCT(BlueprintType)
-struct FResolvedGadgetSlot
+struct FResolvedSlot
 {
 	GENERATED_BODY()
-	
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, meta = (ToolTip = "weapon or gadget - which list"))
-	ECharacterItemType ActualType = ECharacterItemType::Gadget; 
-	
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, meta = (ToolTip = "the index in that list"))
-	int32 ResolvedArrayIndex = 0;							
+	ECharacterItemType ActualType = ECharacterItemType::Gadget;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, meta = (ToolTip = "the index in that list (INDEX_NONE if the slot is empty)"))
+	int32 ResolvedArrayIndex = INDEX_NONE;
 };
 
 USTRUCT(BlueprintType) 
@@ -137,7 +139,7 @@ struct FLoadoutItemState
 	TArray<FGadgetState> Gadgets; 
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, meta = (ToolTip = "caches which list (weapon or gadget) and what index each 'gadget' is in"))		
-	TArray<FResolvedGadgetSlot> ResolvedGadgetSlots;
+	TArray<FResolvedSlot> ResolvedGadgetSlots;
 	
 	//grenade
 	//melee
@@ -249,6 +251,9 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		void UpdateWeaponVisibility(FInfantryWeaponState& InfantryWeaponState, bool Hide);
 		UFUNCTION(BlueprintCallable)
 		void UpdateWeaponSlotVisibility(int32 WeaponIndex, bool Hide);
+		//hides/shows whatever the current slot actually holds (weapon or gadget)
+		UFUNCTION(BlueprintCallable)
+		void UpdateCurrentItemVisibility(bool Hide);
 		UFUNCTION(BlueprintCallable)
 		void UpdateWeaponLoadoutVisibility(bool Hide);
 		UFUNCTION(BlueprintCallable)
@@ -346,18 +351,22 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		int32 GetNumWeapons();
 		UFUNCTION(BlueprintCallable)
 		int32 GetNumGadgets();
+		//nominal/inventory category of a slot (Gadget2 is "Gadget" even if it holds a launcher) - use ResolveSlot for what it actually is
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		ECharacterItemType GetCategoryForSlot(ELoadoutSlot LoadoutSlot);
+		//THE slot resolver: what a slot actually holds (which list + index in it). everything below is built on this
 		UFUNCTION(BlueprintCallable, BlueprintPure)
-		int32 GetArrayIndex(ELoadoutSlot LoadoutSlot);
+		FResolvedSlot ResolveSlot(ELoadoutSlot LoadoutSlot);
+		//index in the weapon list, INDEX_NONE if the slot doesn't hold a weapon
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		int32 GetWeaponIndexForSlot(ELoadoutSlot LoadoutSlot);
+		//index in the gadget list, INDEX_NONE if the slot doesn't hold a (real) gadget
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		int32 GetGadgetIndexForSlot(ELoadoutSlot LoadoutSlot);
-		UFUNCTION(BlueprintCallable, BlueprintPure)
-		ECharacterItemType GetActualGadgetItemType(int32 RawGadgetSlotIndex);
+		//current slot holds a weapon (weapon slot or weapon-gadget)
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		bool GetIsCurrentSlotActuallyWeapon();
+		//current slot holds a real gadget
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		bool GetIsCurrentSlotActuallyGadget();
 		UFUNCTION(BlueprintCallable, BlueprintPure)
@@ -398,13 +407,20 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		FInfantryWeaponData GetCurrentWeaponStaticData_BP();
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		FWeaponStats_Runtime& GetCurrentWeaponStats();
+		//current item index in whichever list the current slot resolved to (weapon OR gadget) - blueprint use; C++ should use GetWeaponIndexForSlot/GetGadgetIndexForSlot
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		int32 GetCII();
 		UFUNCTION(BlueprintCallable)
 		ACharacter_Base* GetOwnerCharacter();
 	
+		//nullptr if the current slot doesn't hold a weapon (or the loadout is still loading)
 		FWeaponState* GetCurrentWeaponBaseState();
 		TArray<const FInfantryWeaponData*> GetStaticWeaponData();
+
+		//C++ shorthands for the current slot: a VALID index into the weapon/gadget list, or INDEX_NONE (wrong type, empty slot, still loading)
+		int32 GetCurrentWeaponIndex();
+		int32 GetCurrentGadgetIndex();
+		bool HasCurrentWeapon() { return GetCurrentWeaponIndex() != INDEX_NONE; }
 
 	protected:
 		TArray<const FInfantryWeaponData*> StaticWeaponDataCache;				//includes THE WEAPON DATA of gadgets that are weapons
@@ -415,6 +431,7 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		TSharedPtr<FStreamableHandle> LoadoutAssetsHandle;
 
 
+		//nullptr if the current slot doesn't hold a weapon (or the loadout is still loading)
 		const FInfantryWeaponData* GetCurrentWeaponStaticData();
 
 		FTimerHandle SwitchItemTimer;
