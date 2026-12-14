@@ -31,7 +31,7 @@
 struct FWeaponStatModifierData;
 
 USTRUCT(BlueprintType)
-struct FGadgetAnimData 
+struct FGadgetAnimData_Arms
 {
 	GENERATED_BODY()
 	
@@ -39,10 +39,25 @@ struct FGadgetAnimData
 	FHeldItemAnimData_Base BaseItemAnimData = FHeldItemAnimData_Base();
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	TSoftObjectPtr<UAnimMontage> DeployGadget = nullptr;
+	TSoftObjectPtr<UAnimMontage> DeployGadget_Arms = nullptr;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	TSoftObjectPtr<UAnimMontage> UseGadget = nullptr;
+	TSoftObjectPtr<UAnimMontage> UseGadget_Arms = nullptr;
+};
+
+USTRUCT(BlueprintType)
+struct FGadgetAnimData 
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FGadgetAnimData_Arms GadgetArmsAnimData = FGadgetAnimData_Arms();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "should play when gadget touches ground/is deploying"))
+	TSoftObjectPtr<UAnimMontage> GadgetDeployed = nullptr;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "plays when ever gadget is activated/used"))
+	TSoftObjectPtr<UAnimSequence> GadgetUsed = nullptr;
 };
 
 USTRUCT(BlueprintType)
@@ -117,7 +132,7 @@ struct FGadgetData : public FTableRowBase
 	FName ItemID = NAME_None;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carry", meta = (ToolTip = "mesh that you hold"))
-	TSoftObjectPtr<UStaticMesh> HeldGadgetMesh = nullptr;		//<--change to skeletal mesh
+	TSoftObjectPtr<USkeletalMesh> HeldGadgetMesh = nullptr;		//<--change to skeletal mesh
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Carry", meta = (ToolTip = "placed mesh", EditCondition = "GadgetType == EGadgetType::Gadget", EditConditionHides))
 	TSoftObjectPtr<UStaticMesh> GadgetMesh = nullptr;

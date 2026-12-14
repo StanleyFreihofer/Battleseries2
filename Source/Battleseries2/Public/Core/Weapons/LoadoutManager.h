@@ -136,7 +136,7 @@ struct FLoadoutItemState
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) 
 	TArray<FGadgetState> Gadgets; 
 	
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, meta = (ToolTip = "caches which list (weapon or gadget) and what index each 'gadget' is in"))		
 	TArray<FResolvedGadgetSlot> ResolvedGadgetSlots;
 	
 	//grenade
@@ -216,7 +216,7 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		UFUNCTION(BlueprintCallable)
 		void Init_Gadget(FName GadgetID, int32 GadgetIndex);
 		UFUNCTION()
-		void Init_GadgetMesh(TWeakObjectPtr<UStaticMeshComponent>& HeldGadgetMesh);
+		void Init_GadgetMesh(TWeakObjectPtr<USkeletalMeshComponent>& HeldGadgetMesh);
 		UFUNCTION(BlueprintCallable)
 		void SetupWeaponMesh(FInfantryWeaponState& WeaponState, FName WeaponID, int32 WeaponIndex, bool isFP);
 		UFUNCTION(BlueprintCallable)
@@ -230,7 +230,7 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		UFUNCTION()
 		void UpdateWeaponMesh(FName WeaponID, TWeakObjectPtr<USkeletalMeshComponent>& WeaponMeshComp);
 		UFUNCTION()
-		void UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<UStaticMeshComponent>& GadgetMeshComp);
+		void UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<USkeletalMeshComponent>& GadgetMeshComp);
 		UFUNCTION(BlueprintCallable)
 		void UpdateGadgetVisibility(int32 GadgetIndex, bool Hide);
 		UFUNCTION(BlueprintCallable)
@@ -358,6 +358,8 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		ECharacterItemType GetActualGadgetItemType(int32 RawGadgetSlotIndex);
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		bool GetIsCurrentSlotActuallyWeapon();
+		UFUNCTION(BlueprintCallable, BlueprintPure)
+		bool GetIsCurrentSlotActuallyGadget();
 		UFUNCTION(BlueprintCallable, BlueprintPure)
 		int32 GetMaxMagSize(int32 WeaponIndex);
 		UFUNCTION(BlueprintCallable, BlueprintPure)

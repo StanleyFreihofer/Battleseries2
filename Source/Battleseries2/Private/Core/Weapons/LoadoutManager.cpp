@@ -116,11 +116,12 @@ namespace LoadoutAssets
 
 	static void GatherGadgetAssets(const FGadgetData& G, TArray<FSoftObjectPath>& Out)
 	{
-		GatherHeldItemAnims(G.GadgetAnimData.BaseItemAnimData, Out);
+		GatherHeldItemAnims(G.GadgetAnimData.GadgetArmsAnimData.BaseItemAnimData, Out);
 		Out.Append(UBS2FunctionLibrary::GatherPaths(
 			G.HeldGadgetMesh,		//held in hand (UpdateGadgetMesh)
 			G.GadgetMesh,			//deployed/thrown actor (Gadget_Base::Init_GadgetMesh)
-			G.GadgetAnimData.DeployGadget, G.GadgetAnimData.UseGadget));
+			G.GadgetAnimData.GadgetArmsAnimData.DeployGadget_Arms, G.GadgetAnimData.GadgetArmsAnimData.UseGadget_Arms,	//specific gadget arm animations 
+			G.GadgetAnimData.GadgetDeployed, G.GadgetAnimData.GadgetUsed));		//gadget animations
 	}
 
 	//everything for a whole loadout, in one list
@@ -375,9 +376,9 @@ void ULoadoutManager::Init_Gadget(FName GadgetID, int32 GadgetIndex)
 	UpdateGadgetVisibility(GadgetIndex, true);
 }
 
-void ULoadoutManager::Init_GadgetMesh(TWeakObjectPtr<UStaticMeshComponent>& HeldGadgetMesh)
+void ULoadoutManager::Init_GadgetMesh(TWeakObjectPtr<USkeletalMeshComponent>& HeldGadgetMesh)
 {
-	TWeakObjectPtr<UStaticMeshComponent> NewGadgetMesh = NewObject<UStaticMeshComponent>(GetOwner());
+	TWeakObjectPtr<USkeletalMeshComponent> NewGadgetMesh = NewObject<USkeletalMeshComponent>(GetOwner());
 	//NewGadgetMesh->SetCollisionProfileName(TEXT("NoCollision"));
 	NewGadgetMesh->RegisterComponent();
 	NewGadgetMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);  
@@ -489,12 +490,12 @@ void ULoadoutManager::UpdateWeaponMesh(FName WeaponID, TWeakObjectPtr<USkeletalM
 	WeaponMeshComp->SetSkeletalMesh(WeaponMesh.Get());
 }
 
-void ULoadoutManager::UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<UStaticMeshComponent>& GadgetMeshComp)
+void ULoadoutManager::UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<USkeletalMeshComponent>& GadgetMeshComp)
 {
 	//held gadget mesh
 	const FGadgetData& GadgetData = *UBS2FunctionLibrary::GetDataSubsystem(this)->GetGadgetDataRow(GadgetID);
-	TWeakObjectPtr<UStaticMesh> GadgetMesh = GadgetData.HeldGadgetMesh.LoadSynchronous();
-	GadgetMeshComp->SetStaticMesh(GadgetMesh.Get());
+	TWeakObjectPtr<USkeletalMesh> GadgetMesh = GadgetData.HeldGadgetMesh.LoadSynchronous();
+	GadgetMeshComp->SetSkeletalMesh(GadgetMesh.Get());
 }
 
 void ULoadoutManager::UpdateWeaponData(int32 WeaponIndex, FName WeaponID, FInfantryWeaponState WeaponState)
@@ -1524,6 +1525,8 @@ void ULoadoutManager::UnequipWeapon(int32 PreviousWeaponIndex)
 	FPArmsAnimInstance->Montage_SetBlendingOutDelegate(UnequipBlendOutDelegate, FPUnequipItemMontage.Get());		//BINDING SHOULDVE HAPPENED BEFORE THIS FUNCTION IS CALLED
 }
 
+#pragma region ItemSwitchingAnims
+
 void ULoadoutManager::OnUnequipWeapon_BlendOutToWeapon(UAnimMontage* Montage, bool bInterrupted)
 {
 	//old slot was weapon, new slot is weapon
@@ -1557,7 +1560,7 @@ void ULoadoutManager::OnUnequipWeapon_BlendOutToGadget(UAnimMontage* Montage, bo
 void ULoadoutManager::OnUnequipGadget_BlendOutToWeapon(UAnimMontage* Montage, bool bInterrupted)
 {
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = GetOwnerCharacter()->FPArms->GetAnimInstance();
-	TSoftObjectPtr<UAnimMontage> FPUnequipGadgetMontage = StaticGadgetDataCache[Loadout.PreviousItemIndex]->GadgetAnimData.BaseItemAnimData.UnequipMontage;
+	TSoftObjectPtr<UAnimMontage> FPUnequipGadgetMontage = StaticGadgetDataCache[Loadout.PreviousItemIndex]->GadgetAnimData.GadgetArmsAnimData.BaseItemAnimData.UnequipMontage;
 	if (!FPUnequipGadgetMontage.Get())
 	{
 		EquipWeapon(GetWeaponIndexForSlot(Loadout.CurrentSlot), false);
@@ -1570,7 +1573,7 @@ void ULoadoutManager::OnUnequipGadget_BlendOutToWeapon(UAnimMontage* Montage, bo
 void ULoadoutManager::OnUnequipGadget_BlendOutToGadget(UAnimMontage* Montage, bool bInterrupted)
 {
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = GetOwnerCharacter()->FPArms->GetAnimInstance();
-	TSoftObjectPtr<UAnimMontage> FPUnequipGadgetMontage = StaticGadgetDataCache[Loadout.PreviousItemIndex]->GadgetAnimData.BaseItemAnimData.UnequipMontage;
+	TSoftObjectPtr<UAnimMontage> FPUnequipGadgetMontage = StaticGadgetDataCache[Loadout.PreviousItemIndex]->GadgetAnimData.GadgetArmsAnimData.BaseItemAnimData.UnequipMontage;
 	if (!FPUnequipGadgetMontage.Get())
 	{
 		EquipGadget(GetGadgetIndexForSlot(Loadout.CurrentSlot));	
@@ -1579,6 +1582,8 @@ void ULoadoutManager::OnUnequipGadget_BlendOutToGadget(UAnimMontage* Montage, bo
 	FPArmsAnimInstance->Montage_Play(FPUnequipGadgetMontage.Get(), 0.0f, EMontagePlayReturnType::MontageLength, FPUnequipGadgetMontage->GetPlayLength());
 	TransitionFromItem(Loadout.PreviousItemIndex, ECharacterItemType::Gadget);
 }
+
+#pragma endregion
 
 void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 {
@@ -1897,7 +1902,7 @@ float ULoadoutManager::CalculateFinalStatValue(float BaseValue, TArray<FWeaponSt
 
 void ULoadoutManager::UnequipGadget(int32 PreviousGadgetIndex)
 {
-	TSoftObjectPtr<UAnimMontage> FPUnequipItemMontage = StaticGadgetDataCache[PreviousGadgetIndex]->GadgetAnimData.BaseItemAnimData.UnequipMontage;	//preloaded by Init_Loadout
+	TSoftObjectPtr<UAnimMontage> FPUnequipItemMontage = StaticGadgetDataCache[PreviousGadgetIndex]->GadgetAnimData.GadgetArmsAnimData.BaseItemAnimData.UnequipMontage;	//preloaded by Init_Loadout
 	ECharacterItemType CurrentItemType = GetCategoryForSlot(Loadout.CurrentSlot);
 	if (!FPUnequipItemMontage.Get())
 	{
@@ -1917,7 +1922,7 @@ void ULoadoutManager::EquipGadget(int32 GadgetIndex)
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = Character->FPArms->GetAnimInstance();
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
 	const FGadgetAnimData& AnimData = GadgetData.GadgetAnimData;
-	TObjectPtr<UStaticMeshComponent> NewGadgetMesh = Loadout.Gadgets[GadgetIndex].HeldMesh_FP.Get();
+	TObjectPtr<USkeletalMeshComponent> NewGadgetMesh = Loadout.Gadgets[GadgetIndex].HeldMesh_FP.Get();
 	if (Loadout.Gadgets[GadgetIndex].CurrentInventory != 0)
 	{
 		UpdateGadgetVisibility(GadgetIndex, false);
@@ -1930,12 +1935,14 @@ void ULoadoutManager::EquipGadget(int32 GadgetIndex)
 	
 	//EquipMontage preloaded by Init_Loadout
 	EquipGadgetBlendOutDelegate.BindUObject(this, &ULoadoutManager::OnEquipGadget_BlendOut);
-	FPArmsAnimInstance->Montage_Play(AnimData.BaseItemAnimData.EquipMontage.Get(), 1.0f);
+	FPArmsAnimInstance->Montage_Play(AnimData.GadgetArmsAnimData.BaseItemAnimData.EquipMontage.Get(), 1.0f);
 	
 	IAnims::Execute_OnEquipGadget(FPArmsAnimInstance.Get(), AnimData);
 	
-	FPArmsAnimInstance->Montage_SetBlendingOutDelegate(EquipGadgetBlendOutDelegate, AnimData.BaseItemAnimData.EquipMontage.Get());
+	FPArmsAnimInstance->Montage_SetBlendingOutDelegate(EquipGadgetBlendOutDelegate, AnimData.GadgetArmsAnimData.BaseItemAnimData.EquipMontage.Get());
 }
+
+#pragma region DeployGadget
 
 void ULoadoutManager::HandleDeployGadgetInput()
 {
@@ -2003,17 +2010,16 @@ void ULoadoutManager::StartDeployGadget()
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = Character->FPArms->GetAnimInstance();
 
 	const FGadgetAnimData& AnimData = GadgetData.GadgetAnimData;
-	//DeployGadget preloaded by Init_Loadout
 
-	if (!AnimData.DeployGadget.Get())
+	if (!AnimData.GadgetArmsAnimData.DeployGadget_Arms.Get())
 	{
-		DeployGadgetType();   // no anim authored for this gadget — deploy immediately instead of hanging on a montage that'll never play
+		DeployGadgetType();   
 		return;
 	}
 	
 	UnequipBlendOutDelegate.BindUObject(this, &ULoadoutManager::OnStartDeployGadget_BlendOut);
-	FPArmsAnimInstance->Montage_Play(AnimData.DeployGadget.Get(), 1.0f);
-	FPArmsAnimInstance->Montage_SetBlendingOutDelegate(UnequipBlendOutDelegate, AnimData.DeployGadget.Get());
+	FPArmsAnimInstance->Montage_Play(AnimData.GadgetArmsAnimData.DeployGadget_Arms.Get(), 1.0f);
+	FPArmsAnimInstance->Montage_SetBlendingOutDelegate(UnequipBlendOutDelegate, AnimData.GadgetArmsAnimData.DeployGadget_Arms.Get());
 }
 
 void ULoadoutManager::OnStartDeployGadget_BlendOut(UAnimMontage* Montage, bool bInterrupted)
@@ -2092,15 +2098,31 @@ TObjectPtr<AVehicle_Base> ULoadoutManager::DeployVehicleGadget(FName VehicleID, 
 	return VehicleGadget;
 }
 
+#pragma endregion
+
 void ULoadoutManager::UseGadget()
 {
 	//manual usage of gadget
 	//better word is "Activate"?
 	//gadget is NOT a weapon
 	//calls whatever event on every active placed instance (detonate c4 or control drone for example)
+	if (GetIsCurrentSlotActuallyGadget() == false)	{ return; }
 	int32 GadgetIndex = GetCII();
 	FGadgetState& GadgetState = Loadout.Gadgets[GadgetIndex];
 	const FGadgetData& GadgetData = *StaticGadgetDataCache[GadgetIndex];
+	
+	if (GadgetState.HeldMesh_FP.Get())
+	{
+		if (GadgetData.GadgetAnimData.GadgetArmsAnimData.UseGadget_Arms.Get())
+		{
+			GetOwnerCharacter()->FPArms->GetAnimInstance()->Montage_Play(GadgetData.GadgetAnimData.GadgetArmsAnimData.UseGadget_Arms.Get());
+		}
+		if (GadgetData.GadgetAnimData.GadgetUsed.Get())
+		{
+			GadgetState.HeldMesh_FP->PlayAnimation(GadgetData.GadgetAnimData.GadgetUsed.Get(), false);
+		}
+	}
+	
 	if (GadgetState.ActivePlacedInstances.IsEmpty())	{ return; }
 	
 	switch (GadgetData.GadgetType)
@@ -2237,6 +2259,45 @@ bool ULoadoutManager::GetIsCurrentSlotActuallyWeapon()
 	ECharacterItemType ActualType = GetActualGadgetItemType(RawSlotPosition);
 	
 	return ActualType == ECharacterItemType::Weapon;
+}
+
+bool ULoadoutManager::GetIsCurrentSlotActuallyGadget()
+{
+	ECharacterItemType SlotCategory = GetCategoryForSlot(Loadout.CurrentSlot);
+	ECharacterItemType ActualType = ECharacterItemType::Gadget;
+	if (SlotCategory == ECharacterItemType::Gadget)
+	{
+		int32 RawSlotPosition = GetArrayIndex(Loadout.CurrentSlot);
+		ActualType = GetActualGadgetItemType(RawSlotPosition);
+		return ActualType == ECharacterItemType::Gadget;
+	}
+	return false;
+}
+
+int32 ULoadoutManager::GetCII()
+{
+	//returns the index of a certain list (weapon or gadget
+	int32 ItemIndex = INDEX_NONE;
+	ECharacterItemType CurrentItemType = GetCategoryForSlot(Loadout.CurrentSlot);
+	if (CurrentItemType == ECharacterItemType::Gadget)
+	{
+		CurrentItemType = GetActualGadgetItemType(GetArrayIndex(Loadout.CurrentSlot));
+	}
+	
+	switch (CurrentItemType)
+	{
+	case ECharacterItemType::Weapon:
+		ItemIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
+		break;
+	case ECharacterItemType::Gadget:
+		ItemIndex = GetGadgetIndexForSlot(Loadout.CurrentSlot);
+		break;
+	default:
+		ItemIndex = INDEX_NONE;
+		break;
+	}
+	
+	return ItemIndex;
 }
 
 int32 ULoadoutManager::GetMaxMagSize(int32 WeaponIndex)
@@ -2577,31 +2638,6 @@ FWeaponStats_Runtime& ULoadoutManager::GetCurrentWeaponStats()
 		return DefaultWeaponStats;
 	}
 	return Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[GetCII()];
-}
-
-int32 ULoadoutManager::GetCII()
-{
-	int32 ItemIndex = INDEX_NONE;
-	ECharacterItemType CurrentItemType = GetCategoryForSlot(Loadout.CurrentSlot);
-	if (CurrentItemType == ECharacterItemType::Gadget)
-	{
-		CurrentItemType = GetActualGadgetItemType(GetArrayIndex(Loadout.CurrentSlot));
-	}
-	
-	switch (CurrentItemType)
-	{
-		case ECharacterItemType::Weapon:
-			ItemIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
-			break;
-		case ECharacterItemType::Gadget:
-			ItemIndex = GetGadgetIndexForSlot(Loadout.CurrentSlot);
-			break;
-		default:
-			ItemIndex = INDEX_NONE;
-			break;
-	}
-	
-	return ItemIndex;
 }
 
 const TMap<EWeaponStat, ULoadoutManager::FStatTarget>& ULoadoutManager::GetWeaponStatTargets()
