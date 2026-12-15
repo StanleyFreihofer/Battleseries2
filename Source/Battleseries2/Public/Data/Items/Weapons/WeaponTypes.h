@@ -93,9 +93,14 @@ struct FWeaponState
 		canFire = CanWeaponFire();
 	}
 	
+	static int32 GetMaxMagSize(bool canRoundBeChambered, int32 BaseMagSize)
+	{
+		return canRoundBeChambered ? BaseMagSize + 1 : BaseMagSize;
+	}
+
 	bool CanWeaponReload(bool canRoundBeChambered, int32 BaseMagSize) const
 	{
-		int32 MagSize = canRoundBeChambered ? BaseMagSize + 1 : BaseMagSize;
+		const int32 MagSize = GetMaxMagSize(canRoundBeChambered, BaseMagSize);
 		if (CurrentReserveAmmo > 0 && CurrentAmmoinMag < MagSize && !isReloading)
 		{
 			return true;

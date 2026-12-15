@@ -11,7 +11,6 @@
 #include "Data/Items/Weapons/WeaponDefaults.h"
 #include "Data/Items/Weapons/WeaponTypes.h"
 #include "Data/Items/Weapons/ProjectileTypes.h"
-#include "Utilities/BS2FunctionLibrary.h"
 #include "Utilities/GameInstance_Base.h"
 #include "Vehicle_Base.h"
 #include "Utilities/DataManagerSubsystem.h"
@@ -27,11 +26,9 @@
 #include "Data/Data_Optics.h"
 #include "Data/Items/Gadgets/GadgetTypes.h"
 #include "Data/Items/Weapons/Data_Projectile.h"
-#include "Data/Vehicles/VehicleDefaults.h"
-#include "GameFramework/PlayerState.h"
-#include "Kismet/KismetMathLibrary.h"
 #include "Utilities/I_Damageable.h"
-#include "VerseVM/VVMJson.h"
+
+#pragma region Tools
 
 FVector UBS2FunctionLibrary::CalculateEndpoint(const FTransform StartTransform, float Distance)
 {
@@ -67,12 +64,12 @@ bool UBS2FunctionLibrary::PerformSphereTrace(const UObject* WorldContextObject, 
 	return OutHits.Num() > 0;
 }
 
-bool UBS2FunctionLibrary::PerformLineTrace(const UObject* WorldContextObject, const FTransform& StartTransform, FHitResult& OutHit, TArray<AActor*> ActorsToIgnore, bool Debug)
+bool UBS2FunctionLibrary::PerformLineTrace(const UObject* WorldContextObject, const FTransform& StartTransform, FHitResult& OutHit, TArray<AActor*> ActorsToIgnore, bool Debug, float Distance)
 {
 	//if calling from any actor, WorldContextObject = this/self
 	UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull);
 	FVector Startpoint = StartTransform.GetLocation();
-	FVector Endpoint = CalculateEndpoint(StartTransform, 50000.f); 
+	FVector Endpoint = CalculateEndpoint(StartTransform, Distance);
 
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActors(ActorsToIgnore);
@@ -85,7 +82,15 @@ bool UBS2FunctionLibrary::PerformLineTrace(const UObject* WorldContextObject, co
 	return bDidHit;
 }
 
-#pragma region AnimationTools
+void UBS2FunctionLibrary::RotateList(int32 ItemTotal, int32& CurrentIndex)
+{
+	int32 NewIndex = (CurrentIndex + 1) % ItemTotal;
+	CurrentIndex = NewIndex;
+}
+
+#pragma endregion
+
+#pragma region Animation
 
 float UBS2FunctionLibrary::GetDesiredAnimMontagePlayRate(UAnimMontage* AnimMontage, float DesiredAnimDuration)
 {
@@ -113,8 +118,6 @@ void UBS2FunctionLibrary::PlayAnimSequenceAtDesiredDuration(USkeletalMeshCompone
 	SingleNode->SetPlayRate(GetDesiredAnimSequencePlayRate(AnimSequence, DesiredAnimDuration));
 }
 
-#pragma endregion
-
 FTransform UBS2FunctionLibrary::GetSightOffset(UAnimInstance* AnimInstance, FTransform SightTransform, float CameraDistance, FTransform CameraTransform)
 {
 	const FTransform MeshWorldTransform = AnimInstance->GetOwningComponent()->GetComponentTransform();
@@ -127,37 +130,17 @@ FTransform UBS2FunctionLibrary::GetSightOffset(UAnimInstance* AnimInstance, FTra
 	return SightTransform.Inverse() * TargetInCameraSpace * MeshRelativeToCamera.Inverse();
 }
 
-void UBS2FunctionLibrary::ConvertNamesToVehicleTypes(const TArray<FName>& VehicleTypeNames, TArray<EVehicleType>& OutVehicleTypes)
-{
-	OutVehicleTypes.Empty();
-	for (const FName& VehicleTypeName : VehicleTypeNames)
-	{
-		//FString VehicleTypeString = RowName.ToString();
+#pragma endregion
 
-		//EVehicleType VehicleType = EVehicleType::VE_None; //default/fallback
-		
-		int64 FoundEnum = StaticEnum<EVehicleType>()->GetValueByName(VehicleTypeName);
-		if (FoundEnum != INDEX_NONE)
-		{
-			OutVehicleTypes.Add(static_cast<EVehicleType>(FoundEnum));
-			//return FoundEnum;
-		}
-		
-	}
+#pragma region AssetLoading
+
+FStreamableManager* UBS2FunctionLibrary::GetStreamableManager(const UObject* WorldContextObject)
+{
+	FStreamableManager* StreamableManager = Cast<UGameInstance_Base>(UGameplayStatics::GetGameInstance(WorldContextObject))->GetStreamableManager();
+	return StreamableManager;
 }
 
-FString UBS2FunctionLibrary::GetVehicleTypeLiteralString(EVehicleType VehicleType)
-{
-	// Use StaticEnum to look up the name
-	UEnum* EnumPtr = StaticEnum<EVehicleType>();
-	if (!EnumPtr)
-	{
-		return FString("Invalid");
-	}
-
-	// Get the literal enum name (e.g. "IFV", "Tank", etc.)
-	return EnumPtr->GetNameStringByValue(static_cast<int64>(VehicleType));
-}
+#pragma endregion
 
 #pragma region Subsystems
 
@@ -184,20 +167,9 @@ UProjectilePoolSubsystem* UBS2FunctionLibrary::GetProjectileSystem(const UObject
 	return WorldContextObject->GetWorld()->GetSubsystem<UProjectilePoolSubsystem>();
 }
 
-FStreamableManager* UBS2FunctionLibrary::GetStreamableManager(const UObject* WorldContextObject)
-{
-	FStreamableManager* StreamableManager = Cast<UGameInstance_Base>(UGameplayStatics::GetGameInstance(WorldContextObject))->GetStreamableManager();
-	return StreamableManager;
-}
-
-IVehicleDataAccessor* UBS2FunctionLibrary::GetVehicleAccessor(AActor* TargetActor)
-{
-	return Cast<IVehicleDataAccessor>(TargetActor);
-}
-
 #pragma endregion
 
-#pragma region CreateComponents
+#pragma region ComponentCreation
 
 UCameraComponent* UBS2FunctionLibrary::CreateAndAttachCamera(UObject* Owner, USceneComponent* AttachTarget, FName SocketName)
 {
@@ -262,28 +234,7 @@ UAudioComponent* UBS2FunctionLibrary::CreateAudioComp(const UObject* WorldContex
 
 #pragma endregion
 
-#pragma region WeaponFunctions
-
-float UBS2FunctionLibrary::GetFireRate(float RateOfFire)
-{
-	RateOfFire = 60 / RateOfFire;
-	return RateOfFire;
-}
-
-bool UBS2FunctionLibrary::GetLockOnTrace(TArray<FHitResult>& InHits, FHitResult& OutHit, const FWeaponHomingData& HomingData)
-{
-	for (const FHitResult& Hit : InHits)          // sorted nearest to farthest, blocker last
-	{
-		if (GetCanLockOn_Final(HomingData, Hit))
-		{
-			OutHit = Hit;
-			return true;
-		}
-	}
-
-	OutHit = FHitResult();
-	return false;
-}
+#pragma region Aiming
 
 FTransform UBS2FunctionLibrary::GetMuzzleTransform(FName MuzzleSocketName, TWeakObjectPtr<USkeletalMeshComponent> SocketMesh)
 {
@@ -292,14 +243,14 @@ FTransform UBS2FunctionLibrary::GetMuzzleTransform(FName MuzzleSocketName, TWeak
 	return SocketTransform;
 }
 
-FVector UBS2FunctionLibrary::CalculateRawAimDirection(FHitResult TraceData, FVector MuzzleLocation)
+FVector UBS2FunctionLibrary::CalculateRawAimDirection(const FHitResult& TraceData, FVector MuzzleLocation)
 {
 	FVector TargetPoint = TraceData.bBlockingHit ? TraceData.ImpactPoint : TraceData.TraceEnd;
 	FVector RawAimDirection = (TargetPoint - MuzzleLocation).GetSafeNormal();
 	return RawAimDirection;
 }
 
-FVector UBS2FunctionLibrary::CalculateAimDirection(FHitResult TraceData, FTransform MuzzleTransform, float MaxOffAxisAngleDegrees)
+FVector UBS2FunctionLibrary::CalculateAimDirection(const FHitResult& TraceData, FTransform MuzzleTransform, float MaxOffAxisAngleDegrees)
 {
 	FVector RawAimDirection = CalculateRawAimDirection(TraceData, MuzzleTransform.GetLocation());
 	
@@ -319,7 +270,7 @@ FVector UBS2FunctionLibrary::CalculateAimDirection(FHitResult TraceData, FTransf
 	return ClampedDirection;
 }
 
-FVector UBS2FunctionLibrary::CalculateFinalAimDirection(FHitResult TraceData, FTransform MuzzleTransform, AActor* FiringActor, float MaxInwardAngleDegrees, float MaxOutwardAngleDegrees)
+FVector UBS2FunctionLibrary::CalculateFinalAimDirection(const FHitResult& TraceData, FTransform MuzzleTransform, AActor* FiringActor, float MaxInwardAngleDegrees, float MaxOutwardAngleDegrees)
 {
 	float InwardSign = GetInwardSign(MuzzleTransform.GetLocation(), FiringActor);
 	FVector RawAimDirection = CalculateRawAimDirection(TraceData, MuzzleTransform.GetLocation());
@@ -348,16 +299,29 @@ float UBS2FunctionLibrary::DetermineMaxOffAxisAngle(const FVector& RawAimDirecti
 	return bLeaningInward ? MaxInwardAngleDegrees : MaxOutwardAngleDegrees;
 }
 
-FVector UBS2FunctionLibrary::GetAimDirectionFromMuzzle(FHitResult TraceData, FName MuzzleSocketName, TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh)
+FVector UBS2FunctionLibrary::GetAimDirectionFromMuzzle(const FHitResult& TraceData, FName MuzzleSocketName, USkeletalMeshComponent* WeaponMesh)
 {
 	FVector MuzzleLocation = GetMuzzleTransform(MuzzleSocketName, WeaponMesh).GetLocation();
 	FVector AimDirection = CalculateRawAimDirection(TraceData, MuzzleLocation);
 	return AimDirection;
 }
 
-FVector UBS2FunctionLibrary::GetAimDirectionFromMuzzle_BP(FHitResult TraceData, FName MuzzleSocketName, USkeletalMeshComponent* WeaponMesh)
+#pragma endregion
+
+#pragma region AmmoAndFiring
+
+float UBS2FunctionLibrary::GetFireRate(float RateOfFire)
 {
-	return GetAimDirectionFromMuzzle(TraceData, MuzzleSocketName, TWeakObjectPtr<USkeletalMeshComponent>(WeaponMesh));
+	RateOfFire = 60 / RateOfFire;
+	return RateOfFire;
+}
+
+void UBS2FunctionLibrary::CalculateReload(int32 MagSize, int32 CAM, int32 CRA, int32& OutCAM, int32& OutCRA)
+{
+	int32 BulletsFiredFromMag = MagSize - CAM;
+	int32 BulletsToLoad = FMath::Min(BulletsFiredFromMag, CRA);
+	OutCRA = CRA - BulletsToLoad;
+	OutCAM = CAM + BulletsToLoad;
 }
 
 FSimMunition_Runtime UBS2FunctionLibrary::CreateSimProjectile(FName MunitionID, class APlayerState* InstigatorPlayerState, TArray<AActor*> IgnoredActors, FVector MuzzleLocation, float MuzzleSpeed, float GravityScale, FVector AimDirection, UProjectilePoolSubsystem* ProjectileSubsystem)
@@ -371,68 +335,6 @@ FSimMunition_Runtime UBS2FunctionLibrary::CreateSimProjectile(FName MunitionID, 
 	NewSimulatedProjectile.GravityScale = GravityScale;
 	ProjectileSubsystem->AddNewSimProjectile(NewSimulatedProjectile);
 	return NewSimulatedProjectile;
-}
-
-void UBS2FunctionLibrary::CalculateReload(int32 MagSize, int32 CAM, int32 CRA, int32& OutCAM, int32& OutCRA)
-{
-	//need max reserve ammo input?
-	int32 BulletsFiredFromMag = MagSize - CAM;
-	int32 BulletsToLoad = FMath::Min(BulletsFiredFromMag, CRA);
-	OutCRA = CRA - BulletsToLoad;
-	OutCAM = CAM + BulletsToLoad;
-}
-
-int32 UBS2FunctionLibrary::UpdateCurrentAmmoInMag(FWeaponState& CurrentWeapon, int32 AmmoDelta, int32 MagSize)
-{
-	//can be used for firing or resupplying logic
-	return CurrentWeapon.UpdateCurrentAmmoinMag(AmmoDelta, MagSize);
-}
-
-int32 UBS2FunctionLibrary::UpdateCurrentReserveAmmo(FWeaponState& CurrentWeapon, int32 CRADelta, int32 MRA)
-{
-	return CurrentWeapon.UpdateCurrentReserveAmmo(CRADelta, MRA);
-}
-
-bool UBS2FunctionLibrary::GetIfWeaponShouldBeAbleToFire(FWeaponState& WeaponState)
-{
-	//doesnt update can fire and doesnt check canFire
-	//can be used to update canFire
-	return WeaponState.CanWeaponFire();
-}
-
-void UBS2FunctionLibrary::HandleIfWeaponCanFire(FWeaponState& CurrentWeapon)
-{
-	CurrentWeapon.HandleCanWeaponFire();
-}
-
-void UBS2FunctionLibrary::UpdateWeaponIndex(TArray<FWeaponState> Weapons, int32 InCurrentWeaponIndex, int32& OutNewWeaponIndex)
-{
-	//REPLACE WITH ROTATE LIST
-	OutNewWeaponIndex = (InCurrentWeaponIndex + 1) % Weapons.Num();
-}
-
-void UBS2FunctionLibrary::UpdateWACData(TWeakObjectPtr<UAudioComponent> WAC, float RPM, FWeaponAudioData WeaponAudioData)
-{
-	/**
-	WAC.Get()->SetFloatParameter(FName("Data_RPM"), RPM);
-	WAC.Get()->SetBoolParameter(FName("Data_Multishot"), WeaponAudioData.bMultiShot);
-	if (!WeaponAudioData.GunshotLoop.IsEmpty())
-	{
-		UpdateAudioCompArrayParameter(WAC, WeaponAudioData.GunshotLoop, FName("Data_FireLoopAudio"));
-	}
-	if (!WeaponAudioData.MechanicalPunch.IsEmpty())
-	{
-		UpdateAudioCompArrayParameter(WAC, WeaponAudioData.MechanicalPunch, FName("Data_Punch"));
-	}
-	if (!WeaponAudioData.MetalCycle.IsEmpty())
-	{
-		UpdateAudioCompArrayParameter(WAC, WeaponAudioData.MetalCycle, FName("Data_Metal"));
-	}
-	if (!WeaponAudioData.InteriorTail.IsEmpty())
-	{
-		UpdateAudioCompArrayParameter(WAC, WeaponAudioData.InteriorTail, FName("Data_Tail"));
-	}
-	**/
 }
 
 void UBS2FunctionLibrary::HandleStartWAC(TWeakObjectPtr<UAudioComponent> WAC, FWeaponState& CurrentWeapon)
@@ -454,17 +356,24 @@ void UBS2FunctionLibrary::StartWAC(TWeakObjectPtr<UAudioComponent> WAC, int32 Av
 	//WAC.Get()->SetTriggerParameter(FName("Event_StartFire"));
 }
 
-int32 UBS2FunctionLibrary::GetMaxMagSize(bool canRoundbeChambered, int32 BaseMagSize)
-{
-	return canRoundbeChambered ? BaseMagSize + 1 : BaseMagSize;
-}
+#pragma endregion
 
-bool UBS2FunctionLibrary::GetIfWeaponCanReload(FWeaponState Weapon, bool canRoundbeChambered, int32 BaseMagSize)
-{
-	return Weapon.CanWeaponReload(canRoundbeChambered, BaseMagSize);
-}
+#pragma region LockOnAndGuidance
 
-#pragma region LockOn
+bool UBS2FunctionLibrary::GetLockOnTrace(TArray<FHitResult>& InHits, FHitResult& OutHit, const FWeaponHomingData& HomingData)
+{
+	for (const FHitResult& Hit : InHits)          // sorted nearest to farthest, blocker last
+	{
+		if (GetCanLockOn_Final(HomingData, Hit))
+		{
+			OutHit = Hit;
+			return true;
+		}
+	}
+
+	OutHit = FHitResult();
+	return false;
+}
 
 void UBS2FunctionLibrary::StartLockingOn(UObject* WorldContextObject, FTimerDelegate& LockOnDelegate, float AcquireTime, AActor* HitActor, FLockOnState& LockOnState, bool UpdateHUD, TSubclassOf<UUserWidget> IndicatorReticle)
 {
@@ -483,7 +392,7 @@ void UBS2FunctionLibrary::LockOn(UObject* WorldContextObject, FWeaponState& Weap
 	WeaponState.LockOnState.CurrentLockStatus = ELockOnState::IsLockedOn;
 	WorldContextObject->GetWorld()->GetTimerManager().ClearTimer(WeaponState.LockOnState.LockOnTimer);
 
-	if (GetIfWeaponShouldBeAbleToFire(WeaponState) && HomingCapability == EHomingCapability::RequireLockOn)
+	if (WeaponState.CanWeaponFire() && HomingCapability == EHomingCapability::RequireLockOn)
 	{
 		WeaponState.canFire = true;
 	}
@@ -521,7 +430,7 @@ void UBS2FunctionLibrary::CancelLockOn(UObject* WorldContextObject, FWeaponState
 	WeaponState.LockOnState.AcquiredTargetComp = nullptr;
 	WorldContextObject->GetWorld()->GetTimerManager().ClearTimer(WeaponState.LockOnState.LockOnTimer);
 
-	if (GetIfWeaponShouldBeAbleToFire(WeaponState) && HomingCapability == EHomingCapability::RequireLockOn)
+	if (WeaponState.CanWeaponFire() && HomingCapability == EHomingCapability::RequireLockOn)
 	{
 		WeaponState.canFire = false;
 	}
@@ -591,32 +500,20 @@ void UBS2FunctionLibrary::UpdateLockOnIndicator(UObject* WorldContextObject, con
 	}
 }
 
-bool UBS2FunctionLibrary::GetCanLockOn(const FWeaponHomingData& HomingData, AActor* HitActor)
+bool UBS2FunctionLibrary::GetCanLockOn_Final(const FWeaponHomingData& HomingData, const FHitResult& HitResult)
 {
+	//target must implement ILockOnTarget and accept this weapon's homing type
+	AActor* HitActor = HitResult.GetActor();
 	bool canLockOn = false;
 	if (HitActor && HitActor->GetClass()->ImplementsInterface(ULockOnTarget::StaticClass()))
 	{
 		canLockOn = ILockOnTarget::Execute_GetIfCanLockOn(HitActor, HomingData.CanTarget, HomingData.HomingCapability);
 	}
-	return canLockOn;
-}
 
-bool UBS2FunctionLibrary::GetIfLockOnInRange(const FWeaponHomingData& HomingData, float Distance)
-{
-	bool inRange = HomingData.LockOnRange <= 0 || Distance <= HomingData.LockOnRange;
-	return inRange;
-}
-
-bool UBS2FunctionLibrary::GetCanLockOn_Final(const FWeaponHomingData& HomingData, FHitResult HitResult)
-{
-	bool canLockOn = GetCanLockOn(HomingData, HitResult.GetActor());
-	bool inRange = GetIfLockOnInRange(HomingData, HitResult.Distance);
+	//LockOnRange <= 0 = unlimited range
+	const bool inRange = HomingData.LockOnRange <= 0 || HitResult.Distance <= HomingData.LockOnRange;
 	return inRange && canLockOn;
 }
-
-#pragma endregion
-
-#pragma region Munitions
 
 void UBS2FunctionLibrary::UpdateManuallyGuidedMunition(const FHitResult& HitResult, TWeakObjectPtr<AProjectile_Base> Projectile, FVector Endpoint)
 {
@@ -672,90 +569,9 @@ void UBS2FunctionLibrary::SetupMunitionGuidance(TWeakObjectPtr<AProjectile_Base>
 	}
 }
 
-#pragma endregion 
+#pragma endregion
 
-float UBS2FunctionLibrary::UpdateRotorOffset(float DeltaTime, float RotorRPM, float CurrentOffset)
-{
-	float A = (DeltaTime * RotorRPM) + CurrentOffset;
-	return FMath::Modulo(A, 360);
-}
-
-float UBS2FunctionLibrary::UpdateIKAlphaInVehicle(float DeltaTime, float CurrentIKAlpha, TArray<FName> HandSockets, USkeletalMeshComponent* VehicleMesh)
-{
-	TArray<FName> Sockets;
-	if (HandSockets.IsValidIndex(0))	{ Sockets.Add(HandSockets[0]); }
-	if (HandSockets.IsValidIndex(1))	{ Sockets.Add(HandSockets[1]); }
-	bool PickA = true;
-	for (FName Socket : HandSockets)
-	{
- 		if (!VehicleMesh->DoesSocketExist(Socket))
-		{
-			PickA = false;
-		}
-	}
-	
-	float Target = FMath::FloatSelect(PickA, 1.f, 0.f);
-	
-	float NewIKAlpha = FMath::FInterpTo(CurrentIKAlpha, Target, DeltaTime, 8.f);
-	return NewIKAlpha;
-}
-
-FTransform UBS2FunctionLibrary::CalculateIKTargetInVehicle(FName SocketName, USkeletalMeshComponent* VehicleMesh, USkeletalMeshComponent* CharacterMesh)
-{
-	const FTransform SocketWorld = VehicleMesh->GetSocketTransform(SocketName, RTS_World);
-	FTransform SocketRelative = SocketWorld.GetRelativeTransform(CharacterMesh->GetComponentTransform());
-	return FTransform (SocketRelative.GetRotation(), SocketWorld.GetLocation(), SocketWorld.GetScale3D());
-}
-
-TArray<FVector2D> UBS2FunctionLibrary::CreateTurretStates(AVehicle_Base* Vehicle)
-{
-	if (!Vehicle || !Vehicle->VehicleLoadoutManager) { return TArray<FVector2D>(); }
-	return Vehicle->VehicleLoadoutManager->TurretStates;
-}
-
-void UBS2FunctionLibrary::UpdateGadgetInventory(FGadgetState& Gadget, int32 InventoryDelta, int32 MaxInventoryCount)
-{
-	Gadget.CurrentInventory = FMath::Clamp(Gadget.CurrentInventory + InventoryDelta, 0, MaxInventoryCount);
-}
-
-void UBS2FunctionLibrary::HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, const FPostProcessSettings& inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight)
-{
-	//Handles both Post Process (thermal, night vision, etc.) and FOV changes for optics
-	if (inPostProcessData.WeightedBlendables.Array.Num() > 0)
-	{
-		UpdateOptic_PP(inPostProcessData, 1.f, OutPostProcessSettings, OutPostProcessWeight);
-	}
-	else
-	{
-		UpdateOptic_PP(FPostProcessSettings(), 0.f, OutPostProcessSettings, OutPostProcessWeight);
-	}
-	OutOpticFOV = inDefaultFOV / inOpticMagnfication;
-}
-
-void UBS2FunctionLibrary::UpdateOptic_PP(const FPostProcessSettings& inSettings, const float& inWeight, FPostProcessSettings& OutSettings, float& OutWeight)
-{
-	OutSettings = inSettings;
-	OutWeight = inWeight;
-}
-
-void UBS2FunctionLibrary::RotateList(int32 ItemTotal, int32& CurrentIndex)
-{
-	int32 NewIndex = (CurrentIndex + 1) % ItemTotal;
-	CurrentIndex = NewIndex;
-}
-
-void UBS2FunctionLibrary::UpdateAudioCompArrayParameter(TWeakObjectPtr<UAudioComponent> AC, TArray<TSoftObjectPtr<USoundWave>> AudioList, FName ParameterName)
-{
-	TArray<UObject*> LoadedWaves;
-	for (const TSoftObjectPtr<USoundWave>& SoftWave : AudioList)
-	{
-		TObjectPtr<USoundWave> Wave = SoftWave.LoadSynchronous();
-		LoadedWaves.Add(Wave);
-	}
-	AC.Get()->SetObjectArrayParameter(ParameterName, LoadedWaves);
-}
-
-#pragma region CombatFunctions
+#pragma region Damage
 
 void UBS2FunctionLibrary::HandleApplyMunitionDamage(UWorld* World, FBaseMunitionState& BaseMunitionState, FVector CurrentLocation, const FHitResult& HitResult)
 {
@@ -898,3 +714,106 @@ bool UBS2FunctionLibrary::TakeDmg(float Damage, float& CurrentHealth)
 
 #pragma endregion
 
+#pragma region VehicleAndGadget
+
+void UBS2FunctionLibrary::ConvertNamesToVehicleTypes(const TArray<FName>& VehicleTypeNames, TArray<EVehicleType>& OutVehicleTypes)
+{
+	OutVehicleTypes.Empty();
+	for (const FName& VehicleTypeName : VehicleTypeNames)
+	{
+		//FString VehicleTypeString = RowName.ToString();
+
+		//EVehicleType VehicleType = EVehicleType::VE_None; //default/fallback
+		
+		int64 FoundEnum = StaticEnum<EVehicleType>()->GetValueByName(VehicleTypeName);
+		if (FoundEnum != INDEX_NONE)
+		{
+			OutVehicleTypes.Add(static_cast<EVehicleType>(FoundEnum));
+			//return FoundEnum;
+		}
+		
+	}
+}
+
+FString UBS2FunctionLibrary::GetVehicleTypeLiteralString(EVehicleType VehicleType)
+{
+	// Use StaticEnum to look up the name
+	UEnum* EnumPtr = StaticEnum<EVehicleType>();
+	if (!EnumPtr)
+	{
+		return FString("Invalid");
+	}
+
+	// Get the literal enum name (e.g. "IFV", "Tank", etc.)
+	return EnumPtr->GetNameStringByValue(static_cast<int64>(VehicleType));
+}
+
+float UBS2FunctionLibrary::UpdateRotorOffset(float DeltaTime, float RotorRPM, float CurrentOffset)
+{
+	float A = (DeltaTime * RotorRPM) + CurrentOffset;
+	return FMath::Modulo(A, 360);
+}
+
+float UBS2FunctionLibrary::UpdateIKAlphaInVehicle(float DeltaTime, float CurrentIKAlpha, TArray<FName> HandSockets, USkeletalMeshComponent* VehicleMesh)
+{
+	TArray<FName> Sockets;
+	if (HandSockets.IsValidIndex(0))	{ Sockets.Add(HandSockets[0]); }
+	if (HandSockets.IsValidIndex(1))	{ Sockets.Add(HandSockets[1]); }
+	bool PickA = true;
+	for (FName Socket : HandSockets)
+	{
+ 		if (!VehicleMesh->DoesSocketExist(Socket))
+		{
+			PickA = false;
+		}
+	}
+	
+	float Target = FMath::FloatSelect(PickA, 1.f, 0.f);
+	
+	float NewIKAlpha = FMath::FInterpTo(CurrentIKAlpha, Target, DeltaTime, 8.f);
+	return NewIKAlpha;
+}
+
+FTransform UBS2FunctionLibrary::CalculateIKTargetInVehicle(FName SocketName, USkeletalMeshComponent* VehicleMesh, USkeletalMeshComponent* CharacterMesh)
+{
+	const FTransform SocketWorld = VehicleMesh->GetSocketTransform(SocketName, RTS_World);
+	FTransform SocketRelative = SocketWorld.GetRelativeTransform(CharacterMesh->GetComponentTransform());
+	return FTransform (SocketRelative.GetRotation(), SocketWorld.GetLocation(), SocketWorld.GetScale3D());
+}
+
+TArray<FVector2D> UBS2FunctionLibrary::CreateTurretStates(AVehicle_Base* Vehicle)
+{
+	if (!Vehicle || !Vehicle->VehicleLoadoutManager) { return TArray<FVector2D>(); }
+	return Vehicle->VehicleLoadoutManager->TurretStates;
+}
+
+void UBS2FunctionLibrary::UpdateGadgetInventory(FGadgetState& Gadget, int32 InventoryDelta, int32 MaxInventoryCount)
+{
+	Gadget.CurrentInventory = FMath::Clamp(Gadget.CurrentInventory + InventoryDelta, 0, MaxInventoryCount);
+}
+
+#pragma endregion
+
+#pragma region Optics
+
+void UBS2FunctionLibrary::HandleUpdateOptic(float inDefaultFOV, float inOpticMagnfication, float& OutOpticFOV, const FPostProcessSettings& inPostProcessData, FPostProcessSettings& OutPostProcessSettings, float& OutPostProcessWeight)
+{
+	//Handles both Post Process (thermal, night vision, etc.) and FOV changes for optics
+	if (inPostProcessData.WeightedBlendables.Array.Num() > 0)
+	{
+		UpdateOptic_PP(inPostProcessData, 1.f, OutPostProcessSettings, OutPostProcessWeight);
+	}
+	else
+	{
+		UpdateOptic_PP(FPostProcessSettings(), 0.f, OutPostProcessSettings, OutPostProcessWeight);
+	}
+	OutOpticFOV = inDefaultFOV / inOpticMagnfication;
+}
+
+void UBS2FunctionLibrary::UpdateOptic_PP(const FPostProcessSettings& inSettings, const float& inWeight, FPostProcessSettings& OutSettings, float& OutWeight)
+{
+	OutSettings = inSettings;
+	OutWeight = inWeight;
+}
+
+#pragma endregion

@@ -706,7 +706,7 @@ void ULoadoutManager::ApplyWeaponStateModifiers(const TMap<EWeaponStateType, FWe
 				case EWeaponStateType::CurrentAmmoInMag:
 				{
 					if (Weapon.CurrentAmmoinMag == Stats.MagSize)	{ continue; }
-					UBS2FunctionLibrary::UpdateCurrentAmmoInMag(Weapon, ModifierValue, Stats.MagSize);
+					Weapon.UpdateCurrentAmmoinMag(ModifierValue, Stats.MagSize);
 					int32 AudioIndex = FMath::RandRange(0, UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.ResupplyWeaponAmmoSFX.Num() - 1);
 					UGameplayStatics::PlaySound2D(this, UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.ResupplyWeaponAmmoSFX[AudioIndex].LoadSynchronous());
 					break;
@@ -714,7 +714,7 @@ void ULoadoutManager::ApplyWeaponStateModifiers(const TMap<EWeaponStateType, FWe
 				case EWeaponStateType::CurrentReserveAmmo:
 				{
 					if (Weapon.CurrentReserveAmmo == Stats.MaxReserveAmmo)	{ continue; }
-					UBS2FunctionLibrary::UpdateCurrentReserveAmmo(Weapon, ModifierValue, Stats.MaxReserveAmmo);
+					Weapon.UpdateCurrentReserveAmmo(ModifierValue, Stats.MaxReserveAmmo);
 					int32 AudioIndex = FMath::RandRange(0, UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.ResupplyWeaponAmmoSFX.Num() - 1);
 					UGameplayStatics::PlaySound2D(this, UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.ResupplyWeaponAmmoSFX[AudioIndex].LoadSynchronous());
 					break;
@@ -825,7 +825,7 @@ void ULoadoutManager::WeaponRangefinder()
 	}
 
 	TWeakObjectPtr<USkeletalMeshComponent>& WeaponMesh = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponMesh;
-	Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.MuzzleAimDirections[0] = UBS2FunctionLibrary::GetAimDirectionFromMuzzle(OutHit, FName("Muzzle"), WeaponMesh);
+	Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.MuzzleAimDirections[0] = UBS2FunctionLibrary::GetAimDirectionFromMuzzle(OutHit, FName("Muzzle"), WeaponMesh.Get());
 }
 
 #pragma region Homing/LockOn
@@ -1203,7 +1203,7 @@ void ULoadoutManager::HandleAmmoDepletion()
 	switch (StaticWeaponData->InfantryWeaponAmmoData.BaseAmmoData.AmmoDepletionMethod)
 	{
 		case EAmmoDepletionMethod::Default:
-			UBS2FunctionLibrary::UpdateCurrentAmmoInMag(CurrentWeapon, -1, CurrentWeapon.CurrentAmmoinMag);
+			CurrentWeapon.UpdateCurrentAmmoinMag(-1, CurrentWeapon.CurrentAmmoinMag);
 			if (GetOwnerCharacter()->IsLocalHuman())
 			{
 				UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
@@ -1238,7 +1238,7 @@ void ULoadoutManager::ReloadWeapon()
 		OnReloadFinished(Montage, bInterrupted, WeaponIndex);
 	});
 	
-	if (!UBS2FunctionLibrary::GetIfWeaponCanReload(CurrentWeapon, StaticWeaponData->InfantryWeaponAmmoData.bCanRoundBeChambered, GetCurrentWeaponStats().MagSize))		{ return; }
+	if (!CurrentWeapon.CanWeaponReload(StaticWeaponData->InfantryWeaponAmmoData.bCanRoundBeChambered, GetCurrentWeaponStats().MagSize))		{ return; }
 	if (!StaticWeaponData->WeaponFunctionalityData.canADSReload)
 	{
 		CombatState.canAim = false;
@@ -1351,7 +1351,7 @@ void ULoadoutManager::OnReloadFinished(UAnimMontage* Montage, bool bInterrupted,
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CRACount(CurrentWeapon.CurrentReserveAmmo);
 	}
-	UBS2FunctionLibrary::HandleIfWeaponCanFire(CurrentWeapon);
+	CurrentWeapon.HandleCanWeaponFire();
 }
 
 #pragma endregion

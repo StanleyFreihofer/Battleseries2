@@ -1142,10 +1142,10 @@ void UVehicleLoadoutManager::HandleAmmoDepletion(int32 SeatIndex, int32 WeaponIn
 			{
 				case EFireMethod::Default:
 				case EFireMethod::Sequential:
-					UBS2FunctionLibrary::UpdateCurrentAmmoInMag(CurrentWeapon, -1, StaticWeaponData.AmmoData.MagSize);
+					CurrentWeapon.UpdateCurrentAmmoinMag(-1, StaticWeaponData.AmmoData.MagSize);
 					break;
 				case EFireMethod::Dual:
-					UBS2FunctionLibrary::UpdateCurrentAmmoInMag(CurrentWeapon, -2, StaticWeaponData.AmmoData.MagSize);
+					CurrentWeapon.UpdateCurrentAmmoinMag(-2, StaticWeaponData.AmmoData.MagSize);
 					break;
 			}
 
@@ -1174,7 +1174,7 @@ void UVehicleLoadoutManager::HandleStartAutoload(int32 SeatIndex)
 	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, CWI);
 	FWeaponState& CurrentWeapon = GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponState.BaseWeaponRuntimeData;
 	
-	if (UBS2FunctionLibrary::GetIfWeaponCanReload(CurrentWeapon, false, StaticWeaponData.AmmoData.MagSize))
+	if (CurrentWeapon.CanWeaponReload(false, StaticWeaponData.AmmoData.MagSize))
 	{
 		StartAutoload(SeatIndex, CWI);
 	}
