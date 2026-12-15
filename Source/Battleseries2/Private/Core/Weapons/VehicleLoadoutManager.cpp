@@ -799,8 +799,8 @@ void UVehicleLoadoutManager::HandleHoming(int32 SeatIndex, FTransform TraceTrans
 	FHitResult& RangefinderHitResult = SystemPtr->SeatWeaponSystemState.EquippedWeaponState.RaycastData.RangefinderData;
 	
 	TArray<FHitResult> OutHits;
-	
-	bool bHit = UBS2FunctionLibrary::PerformWeaponSphereTrace(this, TraceTransform, OutHits, ActorsToIgnore, StaticWeaponData.WeaponFunctionality.HomingFunctionality.LockOnRadius, true);
+	FVector Endpoint;
+	bool bHit = UBS2FunctionLibrary::PerformSphereTrace(this, TraceTransform, OutHits, Endpoint, ActorsToIgnore, StaticWeaponData.WeaponFunctionality.HomingFunctionality.LockOnRadius, 1000000.f, true);		//1000000 = ~6 miles
 	RangefinderHitResult = OutHits.IsEmpty() ? FHitResult() : OutHits[0];
 
 	switch (StaticHomingData.HomingCapability)
@@ -826,7 +826,7 @@ void UVehicleLoadoutManager::HandleHoming(int32 SeatIndex, FTransform TraceTrans
 		}
 		case EHomingCapability::WireGuided1:
 		case EHomingCapability::WireGuided2:
-			UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(CurrentWeapon.VehicleWeaponState.BaseWeaponRuntimeData, RangefinderHitResult);
+			UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(CurrentWeapon.VehicleWeaponState.BaseWeaponRuntimeData, RangefinderHitResult, Endpoint);
 			break;
 	}
 }

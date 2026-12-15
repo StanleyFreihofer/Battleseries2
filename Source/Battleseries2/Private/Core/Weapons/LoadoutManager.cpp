@@ -200,12 +200,7 @@ void ULoadoutManager::Init_Loadout(FPlayerLoadoutConfig_Class ClassLoadout)
 			WeaponIDs.Add(ClassLoadout.Gadgets[i]);
 			
 			FPlayerLoadoutConfig_Weapon GadgetWeaponConfig = ClassLoadout.GadgetWeaponLoadouts.IsValidIndex(i)? ClassLoadout.GadgetWeaponLoadouts[i] : FPlayerLoadoutConfig_Weapon();
-			
-			//??? meant to apply weapon attachments in weaponloadout list to weapon gadgets, possible bugs
-			//if (!FinalWeaponLoadouts.IsValidIndex(i))
-			//{
 			FinalWeaponLoadouts.Add(GadgetWeaponConfig); 
-			//}
 		}
 	}
 	
@@ -841,8 +836,8 @@ void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 	const FWeaponHomingData& StaticHomingData = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality;
 	
 	TArray<FHitResult> OutHits;
-
-	bool bHit = UBS2FunctionLibrary::PerformWeaponSphereTrace(this, TraceTransform, OutHits, {GetOwner()}, GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.LockOnRadius, true);
+	FVector Endpoint;
+	bool bHit = UBS2FunctionLibrary::PerformSphereTrace(this, TraceTransform, OutHits, Endpoint, {GetOwner()}, GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.LockOnRadius, 1000000.f, true);		//1000000 = ~6 miles
 	RangefinderHitResult = OutHits.IsEmpty() ? FHitResult() : OutHits[0];
 	
 	switch (StaticHomingData.HomingCapability)
@@ -869,7 +864,7 @@ void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 		}
 		case EHomingCapability::WireGuided1:
 		case EHomingCapability::WireGuided2:
-			UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(*GetCurrentWeaponBaseState(), RangefinderHitResult);
+			UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(*GetCurrentWeaponBaseState(), RangefinderHitResult, Endpoint);
 			break;
 	}
 }

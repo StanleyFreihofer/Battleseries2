@@ -264,7 +264,8 @@ void ACharacter_Base::InteractTrace()
 	ActorsToIgnore.Add(this);
 	const float& TraceDistance = UBS2FunctionLibrary::GetDataSubsystem(GetWorld())->GetCharacterDefaults()->TraceDistance;
 	const float& InteractionDistance = UBS2FunctionLibrary::GetDataSubsystem(GetWorld())->GetCharacterDefaults()->InteractionDistance;
-	UBS2FunctionLibrary::PerformSphereTraceMulti(GetWorld(), FPCamera->GetComponentTransform(), HitResults, ActorsToIgnore, 1.0f, TraceDistance, false);
+	FVector TraceEndpoint;
+	UBS2FunctionLibrary::PerformSphereTrace(GetWorld(), FPCamera->GetComponentTransform(), HitResults, TraceEndpoint, ActorsToIgnore, 1.0f, TraceDistance, false);
 	if (HitResults.Num() > 0 && HitResults[0].GetActor()->GetClass()->ImplementsInterface(UInteract::StaticClass()) && HitResults[0].Distance <= InteractionDistance)
 	{
 		CharacterState.InteractionState.HitInteractable = HitResults[0].GetActor();

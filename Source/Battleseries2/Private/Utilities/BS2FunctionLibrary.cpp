@@ -33,34 +33,38 @@
 #include "Utilities/I_Damageable.h"
 #include "VerseVM/VVMJson.h"
 
-bool UBS2FunctionLibrary::PerformSphereTraceMulti(const UObject* WorldContextObject, const FTransform StartTransform, TArray<FHitResult>& OutHits, TArray<AActor*> ActorsToIgnore, float Radius, float Distance, bool Debug)
+FVector UBS2FunctionLibrary::CalculateEndpoint(const FTransform StartTransform, float Distance)
 {
-	UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull);
+	//use for traces
 	FVector Startpoint = StartTransform.GetLocation();
 	FVector GetRotationXVector = StartTransform.GetRotation().Rotator().Vector();
 	FVector Endpoint = GetRotationXVector * Distance + Startpoint;
+	return Endpoint;
+}
 
-	FCollisionQueryParams Params;
-	FCollisionShape SphereShape = FCollisionShape::MakeSphere(Radius);
-	Params.AddIgnoredActors(ActorsToIgnore);
-	EDrawDebugTrace::Type DebugTrace = Debug ? EDrawDebugTrace::ForOneFrame : EDrawDebugTrace::None;					//<--namespaced enum
+bool UBS2FunctionLibrary::PerformSphereTrace(const UObject* WorldContextObject, const FTransform& StartTransform, TArray<FHitResult>& OutHits, FVector& OutEndpoint, const TArray<AActor*>& ActorsToIgnore, float Radius, float Distance, bool Debug)
+{
+	//if calling from any actor, WorldContextObject = this/self
+	const FVector Startpoint = StartTransform.GetLocation();
+	OutEndpoint = CalculateEndpoint(StartTransform, Distance);
+	const EDrawDebugTrace::Type DebugTrace = Debug ? EDrawDebugTrace::ForOneFrame : EDrawDebugTrace::None;		//<--namespaced enum
 
-	return UKismetSystemLibrary::SphereTraceMulti(
+	//hits are sorted nearest to farthest, blocking hit (if any) is last
+	UKismetSystemLibrary::SphereTraceMulti(
 		WorldContextObject,
 		Startpoint,
-		Endpoint,
+		OutEndpoint,
 		Radius,
 		UEngineTypes::ConvertToTraceType(ECC_Visibility),
 		false,              // bTraceComplex
 		ActorsToIgnore,
 		DebugTrace,
 		OutHits,
-		true,               // bIgnoreSelf
-		FLinearColor::Red,  // Trace Color
-		FLinearColor::Green,// Hit Color
-		0.0f                // Draw Time
+		true                // bIgnoreSelf
 	);
-	return false;
+
+	//true on ANY hit (overlap or blocking); SphereTraceMulti's own return is blocking-only
+	return OutHits.Num() > 0;
 }
 
 bool UBS2FunctionLibrary::PerformLineTrace(const UObject* WorldContextObject, const FTransform& StartTransform, FHitResult& OutHit, TArray<AActor*> ActorsToIgnore, bool Debug)
@@ -68,8 +72,7 @@ bool UBS2FunctionLibrary::PerformLineTrace(const UObject* WorldContextObject, co
 	//if calling from any actor, WorldContextObject = this/self
 	UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull);
 	FVector Startpoint = StartTransform.GetLocation();
-	FVector GetRotationXVector = StartTransform.GetRotation().Rotator().Vector();
-	FVector Endpoint = GetRotationXVector * 50000.0f + Startpoint;
+	FVector Endpoint = CalculateEndpoint(StartTransform, 50000.f); 
 
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActors(ActorsToIgnore);
@@ -81,6 +84,8 @@ bool UBS2FunctionLibrary::PerformLineTrace(const UObject* WorldContextObject, co
 
 	return bDidHit;
 }
+
+#pragma region AnimationTools
 
 float UBS2FunctionLibrary::GetDesiredAnimMontagePlayRate(UAnimMontage* AnimMontage, float DesiredAnimDuration)
 {
@@ -107,6 +112,8 @@ void UBS2FunctionLibrary::PlayAnimSequenceAtDesiredDuration(USkeletalMeshCompone
 	UAnimSingleNodeInstance* SingleNode = MeshComp->GetSingleNodeInstance();
 	SingleNode->SetPlayRate(GetDesiredAnimSequencePlayRate(AnimSequence, DesiredAnimDuration));
 }
+
+#pragma endregion
 
 FTransform UBS2FunctionLibrary::GetSightOffset(UAnimInstance* AnimInstance, FTransform SightTransform, float CameraDistance, FTransform CameraTransform)
 {
@@ -190,6 +197,8 @@ IVehicleDataAccessor* UBS2FunctionLibrary::GetVehicleAccessor(AActor* TargetActo
 
 #pragma endregion
 
+#pragma region CreateComponents
+
 UCameraComponent* UBS2FunctionLibrary::CreateAndAttachCamera(UObject* Owner, USceneComponent* AttachTarget, FName SocketName)
 {
 	UCameraComponent* Cam = NewObject<UCameraComponent>(Owner);
@@ -240,8 +249,6 @@ TWeakObjectPtr<USceneCaptureComponent2D> UBS2FunctionLibrary::CreateAndAttach2DS
 	return New2DSCC.Get();
 }
 
-#pragma region WeaponFunctions
-
 UAudioComponent* UBS2FunctionLibrary::CreateAudioComp(const UObject* WorldContextObject, AActor* Owner, USceneComponent* AttachTarget, TSoftObjectPtr<UMetaSoundSource> MetaSound)
 {
 	UAudioComponent* NewAudioComp = NewObject<UAudioComponent>(Owner);
@@ -253,47 +260,14 @@ UAudioComponent* UBS2FunctionLibrary::CreateAudioComp(const UObject* WorldContex
 	return NewAudioComp;
 }
 
+#pragma endregion
+
+#pragma region WeaponFunctions
+
 float UBS2FunctionLibrary::GetFireRate(float RateOfFire)
 {
 	RateOfFire = 60 / RateOfFire;
 	return RateOfFire;
-}
-
-bool UBS2FunctionLibrary::PerformWeaponSphereTrace(const UObject* WorldContextObject, const FTransform& StartTransform, TArray<FHitResult>& OutHits, TArray<AActor*> ActorsToIgnore, float Radius, bool Debug)
-{
-	//if calling from any actor, WorldContextObject = this/self
-	UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull);
-	FVector Startpoint = StartTransform.GetLocation();
-	FVector GetRotationXVector = StartTransform.GetRotation().Rotator().Vector();
-	FVector Endpoint = GetRotationXVector * 1000000.0f + Startpoint;			//(1000000 = 6 miles)
-
-	FCollisionQueryParams Params;
-	FCollisionShape SphereShape = FCollisionShape::MakeSphere(Radius);
-	Params.AddIgnoredActors(ActorsToIgnore);
-	EDrawDebugTrace::Type DebugTrace = Debug ? EDrawDebugTrace::ForOneFrame : EDrawDebugTrace::None;
-
-	UKismetSystemLibrary::SphereTraceMulti(WorldContextObject, Startpoint, Endpoint, Radius,UEngineTypes::ConvertToTraceType(ECC_Visibility), false, ActorsToIgnore, DebugTrace, OutHits, true);
-
-	return OutHits.Num() > 0;
-	/**
-	return UKismetSystemLibrary::SphereTraceSingle(
-		WorldContextObject,
-		Startpoint,
-		Endpoint,
-		Radius,
-		UEngineTypes::ConvertToTraceType(ECC_Visibility),
-		false,              // bTraceComplex
-		ActorsToIgnore,
-		DebugTrace,
-		OutHit,
-		true,               // bIgnoreSelf
-		FLinearColor::Red,  // Trace Color
-		FLinearColor::Green,// Hit Color
-		0.0f                // Draw Time
-	);
-	**/
-
-	//return bDidHit;
 }
 
 bool UBS2FunctionLibrary::GetLockOnTrace(TArray<FHitResult>& InHits, FHitResult& OutHit, const FWeaponHomingData& HomingData)
@@ -644,13 +618,21 @@ bool UBS2FunctionLibrary::GetCanLockOn_Final(const FWeaponHomingData& HomingData
 
 #pragma region Munitions
 
-void UBS2FunctionLibrary::UpdateManuallyGuidedMunition(FHitResult HitResult, TWeakObjectPtr<AProjectile_Base> Projectile)
+void UBS2FunctionLibrary::UpdateManuallyGuidedMunition(const FHitResult& HitResult, TWeakObjectPtr<AProjectile_Base> Projectile, FVector Endpoint)
 {
-	FVector TargetLocation = HitResult.bBlockingHit ? HitResult.ImpactPoint : HitResult.TraceEnd;
+	FVector TargetLocation;
+	if (HitResult.bBlockingHit)
+	{
+		TargetLocation = HitResult.ImpactPoint;
+	}
+	else
+	{
+		TargetLocation = Endpoint;
+	}
 	Projectile->UpdateManualHoming(TargetLocation);
 }
 
-void UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(FWeaponState& WeaponState, FHitResult HitResult)
+void UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(FWeaponState& WeaponState, const FHitResult& HitResult, FVector Endpoint)
 {
 	//handle in flight manually guided munitions
 	WeaponState.InFlightProjectiles.RemoveAll([](const TWeakObjectPtr<AProjectile_Base>& Projectile)
@@ -659,7 +641,7 @@ void UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(FWeaponState& We
 	});
 	for (TWeakObjectPtr<AProjectile_Base> InFlightProjectile : WeaponState.InFlightProjectiles)
 	{
-		UpdateManuallyGuidedMunition(HitResult, InFlightProjectile);
+		UpdateManuallyGuidedMunition(HitResult, InFlightProjectile, Endpoint);
 	}
 }
 

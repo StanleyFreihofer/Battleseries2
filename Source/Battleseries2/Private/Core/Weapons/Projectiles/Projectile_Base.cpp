@@ -320,7 +320,7 @@ void AProjectile_Base::UpdateHomingPoint(FVector HomingPoint)
 void AProjectile_Base::UpdateManualHoming(FVector TargetPoint)
 {
 	UpdateHomingPoint(TargetPoint);
-	FVector DesiredDirection = (MunitionState.HomingTargetPoint - GetActorLocation()).GetSafeNormal();
+	//FVector DesiredDirection = (MunitionState.HomingTargetPoint - GetActorLocation()).GetSafeNormal();
 	FVector DeltaVelocity = CalculateHomingToPoint(TargetPoint);
 	ProjectileMovementComponent->Velocity += DeltaVelocity * GetWorld()->GetDeltaSeconds();		//delta velocity
 	ProjectileMovementComponent->Velocity = ProjectileMovementComponent->Velocity.GetSafeNormal() * ProjectileMovementComponent->MaxSpeed;

@@ -32,8 +32,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
 	static float UUToMeters(float UU) { return UU / 100.f; }
 	
-    UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
-    static bool PerformSphereTraceMulti(const UObject* WorldContextObject, const FTransform StartTransform, TArray<FHitResult>& OutHits, TArray<AActor*> ActorsToIgnore, float Radius, float Distance, bool Debug);
+	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
+	static FVector CalculateEndpoint(const FTransform StartTransform, float Distance);
+	// multi sphere trace (Visibility) along StartTransform's forward vector; OutEndpoint = where the trace ended (use as the aim point when nothing was hit)
+	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
+	static bool PerformSphereTrace(const UObject* WorldContextObject, const FTransform& StartTransform, TArray<FHitResult>& OutHits, FVector& OutEndpoint, const TArray<AActor*>& ActorsToIgnore, float Radius, float Distance, bool Debug);
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Tools")
 	static bool PerformLineTrace(const UObject* WorldContextObject, const FTransform& StartTransform, FHitResult& OutHit, TArray<AActor*> ActorsToIgnore, bool Debug);
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Tools")
@@ -102,6 +105,8 @@ public:
 	
     static IVehicleDataAccessor* GetVehicleAccessor(AActor* TargetActor);
 	
+#pragma region ComponentCreation
+	
 	UFUNCTION(BlueprintCallable, Category = "Battleseries")
 	static UCameraComponent* CreateAndAttachCamera(UObject* Owner, USceneComponent* AttachTarget, FName SocketName);
 	UFUNCTION(Category = "Battleseries")
@@ -120,13 +125,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
 	static UAudioComponent* CreateAudioComp(const UObject* WorldContextObject, AActor* Owner, USceneComponent* AttachTarget, TSoftObjectPtr<UMetaSoundSource> MetaSound);
 	
+#pragma endregion
+	
 #pragma region WeaponFunctions
 
     UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Battleseries | Weapon Functions")
     static float GetFireRate(float RateOfFire);
 
-    UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
-    static bool PerformWeaponSphereTrace(const UObject* WorldContextObject, const FTransform& StartTransform, TArray<FHitResult>& OutHits, TArray<AActor*> ActorsToIgnore, float Radius, bool Debug);
 	UFUNCTION(BlueprintCallable)
 	static bool GetLockOnTrace(TArray<FHitResult>& InHits, FHitResult& OutHit, const FWeaponHomingData& HomingData);
     UFUNCTION()
@@ -181,8 +186,8 @@ public:
 	static bool GetCanLockOn(const FWeaponHomingData& HomingData, AActor* HitActor);
 	static bool GetIfLockOnInRange(const FWeaponHomingData& HomingData, float Distance);
 	static bool GetCanLockOn_Final(const FWeaponHomingData& HomingData, FHitResult HitResult);
-	static void UpdateManuallyGuidedMunition(FHitResult HitResult, TWeakObjectPtr<AProjectile_Base> Projectile);
-	static void HandleInFlightManuallyGuidedMunitions(FWeaponState& WeaponState, FHitResult HitResult);
+	static void UpdateManuallyGuidedMunition(const FHitResult& HitResult, TWeakObjectPtr<AProjectile_Base> Projectile, FVector Endpoint);
+	static void HandleInFlightManuallyGuidedMunitions(FWeaponState& WeaponState, const FHitResult& HitResult, FVector Endpoint);
 	
 	static TWeakObjectPtr<AProjectile_Base> ShootUnmountedMunitionActor(APawn* FiringPawn, TArray<AActor*> ActorsToIgnore, FVector AimDirection, FTransform MuzzleTransform, FName MunitionID, EHomingCapability HomingCapability, FLockOnState LockOnState, FHitResult HitResult);
 	
