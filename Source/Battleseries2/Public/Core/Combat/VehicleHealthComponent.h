@@ -6,8 +6,9 @@
 #include "Components/ActorComponent.h"
 #include "Engine/StreamableManager.h"
 #include "Data/Core/Combat/CombatTypes.h"
-#include "Utilities/I_VehicleDataAccessor.h"
 #include "VehicleHealthComponent.generated.h"
+
+class AVehicle_Base;
 
 /**
  *vehicle health component
@@ -51,8 +52,8 @@ protected:
 	void HandleTakeAnyDamage(AActor* DamagedActor, float Damage, const class UDamageType* DamageType, class AController* InstigatedBy, AActor* DamageCauser);
 	
 private:
-	IVehicleDataAccessor* OwnerDataAccessor;
-	
+	AVehicle_Base* GetOwnerVehicle() const;
+
 	//keeps destroyed mesh + fireball + fire FX loaded for as long as this vehicle exists
 	TSharedPtr<FStreamableHandle> DestroyedAssetsHandle;
 	

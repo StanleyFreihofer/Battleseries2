@@ -15,7 +15,6 @@ class UDataManagerSubsystem;
 class UHUDSubsystem;
 class USaveSubsystem;
 class UProjectilePoolSubsystem;
-class IVehicleDataAccessor;
 class AProjectile_Base;
 
 // free function in a namespace: belongs to nothing (including this class)

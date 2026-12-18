@@ -5,7 +5,6 @@
 #include "GameFramework/Pawn.h"
 // Interfaces MUST be included for inheritance
 #include "Utilities/I_Interact.h"
-#include "Utilities/I_VehicleDataAccessor.h"
 #include "Utilities/I_Anims.h"
 #include "Utilities/I_Damageable.h"
 #include "Core/Weapons/I_LockOnTarget.h"
@@ -79,7 +78,7 @@ struct FVehicleStartingData
 };
 
 UCLASS()
-class BATTLESERIES2_API AVehicle_Base : public APawn, public IInteract, public IVehicleDataAccessor, public ILockOnTarget, public IAnims, public IDamageable
+class BATTLESERIES2_API AVehicle_Base : public APawn, public IInteract, public ILockOnTarget, public IAnims, public IDamageable
 {
 	GENERATED_BODY()
 
@@ -363,12 +362,12 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	bool IsInitialized() const { return VehicleCurrentState.bIsInitialized; }
 
+	USkeletalMeshComponent* GetMesh() const;
+	FName GetVehicleID() const;
+	const FVehicleData& GetVehicleData() const;
+	const FVehicleCurrentState& GetVehicleState() const;
+
 #pragma region InterfaceGetters
-	virtual USkeletalMeshComponent* GetMesh() const override;
-	virtual FName GetVehicleID() const override;
-	virtual const FVehicleData& GetVehicleData() const override;
-	virtual const FVehicleCurrentState& GetVehicleState() const override;
-	virtual AVehicle_Base& GetVehicle() override;
 	virtual EActionType GetActionType_Implementation() override { return EActionType::Enter; };
 	virtual EInteractType GetInteractionType_Implementation() override { return EInteractType::Hold; };
 	virtual void GetInteractObjectInfo_Implementation(FText& ObjectName, TSoftObjectPtr<UTexture2D>& ObjectIcon) override;

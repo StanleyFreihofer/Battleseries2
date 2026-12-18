@@ -4,7 +4,6 @@
 #include "Components/ActorComponent.h"
 #include "NiagaraSystem.h"
 #include "Utilities/ProjectilePoolSubsystem.h"
-#include "Utilities/I_VehicleDataAccessor.h"
 #include "Data/Items/Weapons/WeaponTypes.h"
 #include "Data/Vehicles/Data_Seat.h"
 #include "Data/Core/CoreTypes.h"
@@ -14,6 +13,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class USkeletalMeshComponent;
 class ACharacter_Base;
+class AVehicle_Base;
 class AProjectile_Base;
 class ULoadoutManager;
 class UDataManagerSubsystem;
@@ -178,7 +178,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void ConfigureWeaponCam(int32 SeatIndex, int32 WeaponIndex, FSeatWeaponSystem_Runtime& WeaponSystem);
 	UFUNCTION(BlueprintCallable)
-	void MountProjectiles(int32 SeatIndex, int32 WeaponIndex);
+	void MountMunitions(int32 SeatIndex, int32 WeaponIndex);
 
 	UFUNCTION(BlueprintCallable)
 	void ClearWeaponDecorativesFromSlot(int32 SeatIndex, int32 WeaponIndex);
@@ -296,6 +296,5 @@ protected:
 
 
 private:
-	IVehicleDataAccessor* OwnerDataAccessor;
 	FTimerHandle TimerHandle_ReserveResupply; //put into actual architecture/move somewhere else
 };

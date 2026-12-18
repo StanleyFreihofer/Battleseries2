@@ -17,14 +17,13 @@ UVehicleHealthComponent::UVehicleHealthComponent()
 void UVehicleHealthComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	OwnerDataAccessor = Cast<IVehicleDataAccessor>(GetOwner());
 	GetOwner()->OnTakeAnyDamage.AddDynamic(this, &UVehicleHealthComponent::HandleTakeAnyDamage);
 }
 
 void UVehicleHealthComponent::Init_VehicleHealth(float StartingHealth)
 {
 	VehicleHealthState.BaseHealthState.CurrentHealth = StartingHealth;
-	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(OwnerDataAccessor->GetVehicleData().DestroyedMesh, OwnerDataAccessor->GetVehicle().VehicleTypeDefintion->VehicleCombatDefinition.InitialFireballFX, OwnerDataAccessor->GetVehicle().VehicleTypeDefintion->VehicleCombatDefinition.ExplosionFX,  UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->FireFX);
+	TArray<FSoftObjectPath> AssetsToLoad = UBS2FunctionLibrary::GatherPaths(GetOwnerVehicle()->GetVehicleData().DestroyedMesh, GetOwnerVehicle()->VehicleTypeDefintion->VehicleCombatDefinition.InitialFireballFX, GetOwnerVehicle()->VehicleTypeDefintion->VehicleCombatDefinition.ExplosionFX,  UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->FireFX);
 	if (!AssetsToLoad.IsEmpty())
 	{
 		DestroyedAssetsHandle = UBS2FunctionLibrary::GetStreamableManager(this)->RequestAsyncLoad(AssetsToLoad);
@@ -33,8 +32,8 @@ void UVehicleHealthComponent::Init_VehicleHealth(float StartingHealth)
 
 void UVehicleHealthComponent::HandleVehicleDestroyed()
 {
-	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = OwnerDataAccessor->GetMesh();
-	TObjectPtr<UStaticMesh> DestroyedMesh = UBS2FunctionLibrary::GetDataSubsystem(GetOwner())->GetVehicleDataRow(OwnerDataAccessor->GetVehicleID())->DestroyedMesh.Get();
+	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = GetOwnerVehicle()->GetMesh();
+	TObjectPtr<UStaticMesh> DestroyedMesh = UBS2FunctionLibrary::GetDataSubsystem(GetOwner())->GetVehicleDataRow(GetOwnerVehicle()->GetVehicleID())->DestroyedMesh.Get();
 	if (!DestroyedMesh.Get())	{return; }
 	UMaterialInterface* DestroyedMaterial = DestroyedMesh->GetMaterial(0);   
 	if (VehicleHealthState.DestroyedMesh.Get())		{return;}
@@ -46,7 +45,7 @@ void UVehicleHealthComponent::HandleVehicleDestroyed()
 	VehicleHealthState.DestroyedMesh->SetStaticMesh(DestroyedMesh);
 	VehicleHealthState.DestroyedMesh->RegisterComponent();
 
-	TArray<TSoftObjectPtr<UNiagaraSystem>> DestroyFXs = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->VehicleTypeDefintions.Find(OwnerDataAccessor->GetVehicleData().Vehicle_Type)->VehicleCombatDefinition.InitialFireballFX;
+	TArray<TSoftObjectPtr<UNiagaraSystem>> DestroyFXs = UBS2FunctionLibrary::GetDataSubsystem(this)->GetVehicleDefaults()->VehicleTypeDefintions.Find(GetOwnerVehicle()->GetVehicleData().Vehicle_Type)->VehicleCombatDefinition.InitialFireballFX;
 	int32 RandomIndex = FMath::RandRange(0, DestroyFXs.Num() - 1);
 	TSoftObjectPtr<UNiagaraSystem> DestroyFX = DestroyFXs[RandomIndex];
 	TObjectPtr<UNiagaraSystem> Explosion = DestroyFX.Get();
@@ -59,7 +58,7 @@ void UVehicleHealthComponent::HandleVehicleDestroyed()
 
 void UVehicleHealthComponent::ShiftToDestroyedMesh()
 {
-	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = OwnerDataAccessor->GetMesh();
+	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = GetOwnerVehicle()->GetMesh();
 	const int32 NumBones = VehicleMeshComponent->GetNumBones();
 	const int32 NumLODs = VehicleMeshComponent->GetSkeletalMeshAsset()->GetLODNum();
 	int32 RandNumOfBonesToHide  = FMath::RandRange(10, NumBones);
@@ -83,7 +82,7 @@ void UVehicleHealthComponent::ShiftToDestroyedMesh()
 
 void UVehicleHealthComponent::RevealDestroyedVehicle()
 {
-	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = OwnerDataAccessor->GetMesh();
+	TObjectPtr<USkeletalMeshComponent> VehicleMeshComponent = GetOwnerVehicle()->GetMesh();
 	GetWorld()->GetTimerManager().ClearTimer(VehicleHealthState.BaseHealthState.RegenTimer);
 	VehicleMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	VehicleHealthState.DestroyedMesh->SetVisibility(true);
@@ -124,7 +123,7 @@ FName UVehicleHealthComponent::GetVehicleArmorZone(const FVector& HitLocation)
 {
 	//SOCKETS SHOULD BE PARENTED TO ROOT
 	const AActor* Owner = GetOwner();
-	USkeletalMeshComponent* VehicleMeshComponent = OwnerDataAccessor->GetMesh();
+	USkeletalMeshComponent* VehicleMeshComponent = GetOwnerVehicle()->GetMesh();
 	const UDA_VehicleDefaults& Defaults = *UBS2FunctionLibrary::GetDataSubsystem(GetOwner())->GetVehicleDefaults();
 	const FVector ToHit = (HitLocation - GetOwner()->GetActorLocation()).GetSafeNormal();
 	
@@ -138,7 +137,7 @@ FName UVehicleHealthComponent::GetVehicleArmorZone(const FVector& HitLocation)
 	
 	// Top stays angle-based — a cone around "up" is the right shape for this zone
 	const float AngleFromUp = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Owner->GetActorUpVector(), ToHit)));
-	if (AngleFromUp <= Defaults.VehicleTypeDefintions.Find(OwnerDataAccessor->GetVehicleData().Vehicle_Type)->VehicleCombatDefinition.TopArmorAngle)
+	if (AngleFromUp <= Defaults.VehicleTypeDefintions.Find(GetOwnerVehicle()->GetVehicleData().Vehicle_Type)->VehicleCombatDefinition.TopArmorAngle)
 	{
 		return "TopArmor";
 	}
@@ -155,4 +154,9 @@ FName UVehicleHealthComponent::GetVehicleArmorZone(const FVector& HitLocation)
 		return NormForward >= 0.f ? "FrontArmor" : "RearArmor";
 	}
 	return "SideArmor";
+}
+
+AVehicle_Base* UVehicleHealthComponent::GetOwnerVehicle() const
+{
+	return Cast<AVehicle_Base>(GetOwner());
 }

@@ -1613,11 +1613,6 @@ const FVehicleCurrentState& AVehicle_Base::GetVehicleState() const
 	return VehicleCurrentState;
 }
 
-AVehicle_Base& AVehicle_Base::GetVehicle() 
-{
-	return *this;
-}
-
 void AVehicle_Base::GetInteractObjectInfo_Implementation(FText& ObjectName, TSoftObjectPtr<UTexture2D>& ObjectIcon)
 {
 	if (GetIsVehicleDestroyed())	{ return; }

@@ -87,10 +87,10 @@ void AProjectile_Base::SetPreflightContext(UPrimitiveComponent* AttachComponent,
 
 void AProjectile_Base::EjectFromPylon()
 {
-	FVector VehicleVelocity = GetVelocity();					//FVector VehicleVelocity = GetAttachParentActor()->GetVelocity();
+	//FVector VehicleVelocity = GetVelocity();					//FVector VehicleVelocity = GetAttachParentActor()->GetVelocity();
 	FVector DownVector = -GetAttachParentActor()->GetRootComponent()->GetUpVector();
-	FVector EjectionImpulse = DownVector * 850000.0f; // Scale to weapon mass
-	FVector FrontPistonLoc = MunitionMeshComponent->GetCenterOfMass() + (GetAttachParentActor()->GetRootComponent()->GetForwardVector() * 25.0f);
+	//FVector EjectionImpulse = DownVector * 850000.0f; // Scale to weapon mass
+	//FVector FrontPistonLoc = MunitionMeshComponent->GetCenterOfMass() + (GetAttachParentActor()->GetRootComponent()->GetForwardVector() * 25.0f);
 
 	UE_LOG(LogTemp, Warning, TEXT("[Projectile_Base::EjectFromPylon] DetachFromActor"));
 	GetRootComponent()->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
@@ -396,7 +396,7 @@ void AProjectile_Base::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, U
 			break;
 		case EImpactResponse::Bounce:
 			break;
-	case EImpactResponse::Stick:
+		case EImpactResponse::Stick:
 			//StickToSurface(const FHitResult& Hit)
 			UPrimitiveComponent* HitComp = Hit.GetComponent();
 			if (!HitComp) { return; }

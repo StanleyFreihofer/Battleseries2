@@ -17,7 +17,6 @@
 #include "Utilities/ProjectilePoolSubsystem.h"
 #include "Utilities/HUDSubsystem.h"
 #include "Save/SaveSubsystem.h"
-#include "Utilities/I_VehicleDataAccessor.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Core/Weapons/I_LockOnTarget.h"
@@ -531,7 +530,6 @@ void UBS2FunctionLibrary::UpdateManuallyGuidedMunition(const FHitResult& HitResu
 
 void UBS2FunctionLibrary::HandleInFlightManuallyGuidedMunitions(FWeaponState& WeaponState, const FHitResult& HitResult, FVector Endpoint)
 {
-	//handle in flight manually guided munitions
 	WeaponState.InFlightProjectiles.RemoveAll([](const TWeakObjectPtr<AProjectile_Base>& Projectile)
 	{
 		return !Projectile.IsValid() || Projectile->IsHidden();
