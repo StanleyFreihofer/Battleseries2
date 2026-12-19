@@ -528,6 +528,10 @@ void ACharacter_Base::UpdateViewTarget(TWeakObjectPtr<AActor> NewViewTarget, TWe
 {
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
+		if (NewViewTarget != this && CameraComponent.Get() != FPCamera && FPCamera->IsActive())
+		{
+			FPCamera->Deactivate();
+		}
 		CameraComponent.Get()->SetActive(true);
 		PC->SetViewTarget(NewViewTarget.Get());
 		UE_LOG(LogTemp, Warning, TEXT("[UpdateViewTarget] Target=%s Cam=%s CurrentPCViewTarget=%s"), *NewViewTarget->GetName(), *CameraComponent->GetName(), PC->GetViewTarget() ? *PC->GetViewTarget()->GetName() : TEXT("NULL"));

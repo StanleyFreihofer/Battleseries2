@@ -799,7 +799,7 @@ void AVehicle_Base::SetupGunner(int32 SeatIndex)
 
 void AVehicle_Base::DropGunner(int32 SeatIndex)
 {
-	VehicleLoadoutManager->UnequipWeapon(SeatIndex, VehicleLoadoutManager->GetCWIForSeat(SeatIndex), VehicleLoadoutManager->GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponState.BaseWeaponRuntimeData.isFiring);
+	VehicleLoadoutManager->UnequipWeapon(SeatIndex, VehicleLoadoutManager->GetCWIForSeat(SeatIndex), VehicleLoadoutManager->GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponState.BaseWeaponState.isFiring);
 	VehicleLoadoutManager->GetWAC(SeatIndex)->Deactivate();
 }
 
@@ -829,6 +829,7 @@ void AVehicle_Base::SyncActiveCameraForSeat(int32 SeatIndex)
 void AVehicle_Base::UpdateSeatActiveCamera(int32 SeatIndex, UCameraComponent* NewActiveCamera)
 {
 	FSeatState& SeatState = VehicleCurrentState.SeatStates[SeatIndex];
+	//first turn off any cam for seat thats not new active camera
 	if (SeatState.DefaultCamera && SeatState.DefaultCamera != NewActiveCamera)
 	{
 		SeatState.DefaultCamera->SetActive(false);
@@ -841,6 +842,7 @@ void AVehicle_Base::UpdateSeatActiveCamera(int32 SeatIndex, UCameraComponent* Ne
 	{
 		WeaponCam->SetActive(false);
 	}
+	//turn on new camera
 	if (NewActiveCamera)
 	{
 		NewActiveCamera->SetActive(true);
@@ -930,20 +932,30 @@ void AVehicle_Base::RefreshOccupantAudio()
 {
 	UAudioComponent* Ext = VehicleCurrentState.GenericVehicleState.EngineAudioComponent;
 	UAudioComponent* Int = VehicleCurrentState.GenericVehicleState.InteriorAudioComponent;
-	const bool bLocalInside = IsLocalHumanAboard();
+	const bool bHearInterior = IsLocalHumanAboard() && !IsLocalHumanInThirdPerson();;
 
-	if (Int && bLocalInside )
+	if (Int && bHearInterior)
 	{
-		if (!Int->IsPlaying()) { Int->Play(); Int->SetTriggerParameter(FName("Event_Start")); }
+		if (!Int->IsPlaying())
+		{
+			Int->Play();
+			Int->SetTriggerParameter(FName("Event_Start"));
+		}
 		Int->AdjustVolume(0.3f, 1.f);
 	}
 	else if (Int)
 	{
 		Int->AdjustVolume(0.3f, 0.f);
 	}
-	if (Ext) { Ext->SetVolumeMultiplier(bLocalInside ? 0.f : 1.f); }
-	//if (Ext) { Ext->AdjustVolume(0.3f, bLocalInside ? 0.f : 1.f); }
-	if (Ext && !bLocalInside && !Ext->IsPlaying()) { Ext->Play(); Ext->SetTriggerParameter(FName("Event_Start")); }
+	if (Ext)
+	{
+		Ext->SetVolumeMultiplier(bHearInterior ? 0.f : 1.f);
+	}
+	if (Ext && !bHearInterior && !Ext->IsPlaying())
+	{
+		Ext->Play(); 
+		Ext->SetTriggerParameter(FName("Event_Start"));
+	}
 }
 
 void AVehicle_Base::UpdateEngine_GV(bool StartEngine, int32 SeatIndex)
@@ -1467,6 +1479,7 @@ void AVehicle_Base::ToggleRemoteViewMode(int32 SeatIndex)
 	FSeatState& SeatState = VehicleCurrentState.SeatStates[SeatIndex];
 	if (SeatState.DefaultCamera && SeatState.DefaultCamera->IsActive())
 	{
+		//FP --> TP
 		UpdateSeatActiveCamera(SeatIndex, SeatState.TPCamera);
 		if (UBS2FunctionLibrary::GetHUDSubsystem(this)->CurrentVehicleHMD.Get())
 		{
@@ -1475,6 +1488,7 @@ void AVehicle_Base::ToggleRemoteViewMode(int32 SeatIndex)
 	}
 	else if (SeatState.TPCamera && SeatState.TPCamera->IsActive())
 	{
+		//TP --> FP
 		UpdateSeatActiveCamera(SeatIndex, SeatState.DefaultCamera);
 		if (UBS2FunctionLibrary::GetHUDSubsystem(this)->CurrentVehicleHMD.Get())
 		{
@@ -1486,7 +1500,7 @@ void AVehicle_Base::ToggleRemoteViewMode(int32 SeatIndex)
 void AVehicle_Base::StartEngine()
 {
 	//start engine audio
-	UGameplayStatics::SpawnSoundAttached(Cast<USoundBase>(VehicleData->GenericVehicleAudio.EngineStartupAudio), GetRootComponent());
+	UGameplayStatics::SpawnSoundAttached(Cast<USoundBase>(VehicleData->GenericVehicleAudio.EngineStartupAudio), GetRootComponent());		//move to metasound?
 	
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->Activate();
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Start"));
@@ -1498,10 +1512,11 @@ void AVehicle_Base::StartEngine()
 void AVehicle_Base::StopEngine()
 {
 	//shutdown engine audio
+	//add thing somewhere that allows for engine to stay on when exit seat?
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Stop"));
 	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent.Get()->SetTriggerParameter(FName("Event_Stop"));
 	GetWorldTimerManager().ClearTimer(EngineUpdateTimer);
-	UGameplayStatics::SpawnSoundAttached(VehicleData->GenericVehicleAudio.EngineShutdownAudio, GetRootComponent());
+	UGameplayStatics::SpawnSoundAttached(VehicleData->GenericVehicleAudio.EngineShutdownAudio, GetRootComponent());		//move to metasound?
 	RefreshOccupantAudio();
 }
 
@@ -1539,7 +1554,7 @@ UCameraComponent* AVehicle_Base::GetSeatWeaponCam(int32 SeatIndex)
 	}
 
 	FVehicleWeapon_Runtime& CurrentWeapon = VehicleLoadoutManager->VehicleWeaponSystem.Find(SeatIndex)->Weapons[CWI];
-	const FVehicleWeaponInstanceData& VWID = VehicleLoadoutManager->GetVWID(SeatIndex, CWI, CurrentWeapon.VehicleWeaponState.BaseWeaponRuntimeData.WeaponID);
+	const FVehicleWeaponInstanceData& VWID = VehicleLoadoutManager->GetVWID(SeatIndex, CWI, CurrentWeapon.VehicleWeaponState.BaseWeaponState.WeaponID);
 	return VWID.bHasSpecialCam ? CurrentWeapon.VehicleWeaponState.WeaponTurretCamera : nullptr;
 }
 
@@ -1578,6 +1593,18 @@ bool AVehicle_Base::IsLocalHumanAboard() const
 	for (const FSeatState& Seat : VehicleCurrentState.SeatStates)
 	{
 		if (Seat.UpdateHUD) { return true; }
+	}
+	return false;
+}
+
+bool AVehicle_Base::IsLocalHumanInThirdPerson() const
+{
+	for (const FSeatState& Seat : VehicleCurrentState.SeatStates)
+	{
+		if (Seat.UpdateHUD && Seat.TPCamera && Seat.TPCamera->IsActive())
+		{
+			return true;
+		}
 	}
 	return false;
 }

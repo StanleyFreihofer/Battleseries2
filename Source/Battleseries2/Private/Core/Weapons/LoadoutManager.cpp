@@ -1606,7 +1606,6 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 		WeaponEquipAnim = AnimData.WeaponAnimData.WeaponEquip;
 		FPEquipWeaponMontage = AnimData.FPWeaponAnimData.BaseItemAnimData.EquipMontage;
 	}
-	
 	//both preloaded by Init_Loadout
 	if (WeaponEquipAnim.Get())
 	{

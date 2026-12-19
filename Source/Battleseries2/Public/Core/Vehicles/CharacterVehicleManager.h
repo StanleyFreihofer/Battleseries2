@@ -99,7 +99,8 @@ public:
 	FName GetIKAttachSocket(bool Foot, bool Left);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	FTransform GetIKTransform(bool Foot, bool Left);
-	
+	UFUNCTION(BlueprintCallable, BlueprintPure)
+	EAlternateViewType GetCurrentViewMode();
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	AVehicle_Base* GetCurrentVehicle();
 

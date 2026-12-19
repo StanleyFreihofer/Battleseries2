@@ -351,6 +351,8 @@ public:
 	
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	bool IsLocalHumanAboard() const;
+	UFUNCTION(BlueprintCallable, BlueprintPure)
+	bool IsLocalHumanInThirdPerson() const;
 	UFUNCTION(BlueprintCallable)
 	float GetCurrentSpeed();
 	UFUNCTION(BlueprintCallable, BlueprintPure)

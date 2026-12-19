@@ -38,7 +38,7 @@ struct FVehicleWeaponState
 	GENERATED_BODY()
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//cached for quick access, contains ID, base State
-	FWeaponState BaseWeaponRuntimeData = FWeaponState();
+	FWeaponState BaseWeaponState = FWeaponState();
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//more than 1 muzzle (think of M142, any multi-barrel weapon)
 	TArray<int32> CurrentMuzzleIndexes;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
@@ -54,9 +54,6 @@ struct FVehicleWeaponState
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	TArray<FDecorative_Runtime> VehicleWeaponDecoratives;
-	
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	TWeakObjectPtr<UAudioComponent> WeaponAudioComponent = nullptr; // Persistent audio slot per seat weapon
 };
 
 USTRUCT(BlueprintType)
@@ -87,6 +84,9 @@ struct FSeatWeaponSystemState
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TWeakObjectPtr<UStaticMeshComponent> ReticleQuad = nullptr;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)		//one per seat, swapped to the equipped weapon's MetaSound in EquipWeapon (unequipped weapons play nothing)
+	TWeakObjectPtr<UAudioComponent> WeaponAudioComponent = nullptr;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FName WSAttachmentID = NAME_None;
@@ -253,8 +253,6 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void UnequipWeapon(int32& SeatIndex, int32& WeaponIndex, bool& bWasFiring);
 	UFUNCTION(BlueprintCallable)
-	void UpdateSeatWACData(int32 SeatIndex, int32 WeaponIndex);
-	UFUNCTION(BlueprintCallable)
 	void UpdateWeaponStatusUI(int32& SeatIndex, bool& canFire);
 #pragma endregion 
 	
@@ -282,7 +280,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	UNiagaraComponent* DebugMuzzleVFXPool(int32 SeatIndex, int32 WeaponIndex);
 	UFUNCTION()
-	TWeakObjectPtr<UAudioComponent> GetWAC(int32& SeatIndex);
+	TWeakObjectPtr<UAudioComponent> GetWAC(int32 SeatIndex);
+	// seat WAC only if WeaponIndex is the equipped weapon, else nullptr (audio for unequipped weapons is dropped)
+	UAudioComponent* GetWACForWeapon(int32 SeatIndex, int32 WeaponIndex);
 #pragma endregion
 	UFUNCTION(BlueprintCallable)
 	AVehicle_Base* GetOwnerVehicle();

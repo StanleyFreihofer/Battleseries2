@@ -680,15 +680,22 @@ void UCharacterVehicleManager::ToggleCurrentViewMode()
 				case E_ViewMethod::Windowed:
 					if (GetOwnerCharacter()->FPCamera->IsActive())
 					{
-						GetOwnerCharacter()->FPCamera->Deactivate();
+						//FP --> TP
+						//GetOwnerCharacter()->FPCamera->Deactivate();
 						GetOwnerCharacter()->UpdateViewTarget(GetCurrentVehicle(), GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].TPCamera);
 					}
-					else
+					else 
 					{
+						//TP --> FP
+						if (UCameraComponent* TPCam = GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].TPCamera)
+						{
+							TPCam->Deactivate();
+						}
 						GetOwnerCharacter()->UpdateViewTarget(GetOwnerCharacter(), GetOwnerCharacter()->FPCamera);
 					}
 					break;
 				case E_ViewMethod::Remote:
+					//in this case the toggling is done on vehicle side
 					GetCurrentVehicle()->ToggleRemoteViewMode(GetCSI());	
 					break;
 			}
@@ -701,7 +708,8 @@ void UCharacterVehicleManager::ToggleCurrentViewMode()
 				case E_ViewMethod::Remote:
 					if (GetOwnerCharacter()->FPCamera->IsActive())
 					{
-						GetOwnerCharacter()->FPCamera->Deactivate();
+						//FP --> Vehicle Remote Cam 
+						//GetOwnerCharacter()->FPCamera->Deactivate();
 						GetOwnerCharacter()->UpdateViewTarget(GetCurrentVehicle(), GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].DefaultCamera);
 					}
 					else
@@ -712,6 +720,8 @@ void UCharacterVehicleManager::ToggleCurrentViewMode()
 			break;
 		}
 	}
+	
+	GetCurrentVehicle()->RefreshOccupantAudio();
 }
 
 #pragma region Getters
@@ -797,6 +807,21 @@ FTransform UCharacterVehicleManager::GetIKTransform(bool Foot, bool Left)
 	FName IKAttachSocket = GetIKAttachSocket(Foot, Left);
 	FTransform IKTransform = UBS2FunctionLibrary::CalculateIKTargetInVehicle(IKAttachSocket, GetActiveCharacterAttachTarget(), GetOwnerCharacter()->GetMesh());
 	return IKTransform;
+}
+
+EAlternateViewType UCharacterVehicleManager::GetCurrentViewMode()
+{
+	//is only applicable when in a vehicle
+	if (!GetCurrentVehicle())	{ return EAlternateViewType::None; }
+	if (GetOwnerCharacter()->FPCamera->IsActive() || GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].DefaultCamera->IsActive())
+	{
+		return EAlternateViewType::FirstPerson;
+	}
+	if (GetCurrentVehicle()->VehicleCurrentState.SeatStates[GetCSI()].TPCamera->IsActive())
+	{
+		return EAlternateViewType::ThirdPerson;
+	}
+	return EAlternateViewType::None;
 }
 
 ACharacter_Base* UCharacterVehicleManager::GetOwnerCharacter()
