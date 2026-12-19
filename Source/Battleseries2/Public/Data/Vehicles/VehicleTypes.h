@@ -147,8 +147,6 @@ struct FGenericVehicleState
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Audio")
 	TObjectPtr<UAudioComponent> EngineAudioComponent = nullptr;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Audio")
-	TObjectPtr<UAudioComponent> InteriorAudioComponent = nullptr;
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Audio")
 	TObjectPtr<UAudioComponent> HornAudioComponent = nullptr;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FName CurrentCamo = NAME_None;

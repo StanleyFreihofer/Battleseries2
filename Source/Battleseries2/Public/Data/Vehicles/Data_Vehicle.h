@@ -18,15 +18,12 @@ struct FGenericVehicleAudio
 	GENERATED_BODY()
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	TSoftObjectPtr<UMetaSoundSource> ExteriorMetaSoundPreset = nullptr;     
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	TSoftObjectPtr<UMetaSoundSource> InteriorMetaSoundPreset = nullptr;   
+	TSoftObjectPtr<UMetaSoundSource> EngineMetaSoundPreset = nullptr;     
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")			//put under engine metasound?
 	TObjectPtr<USoundCue> EngineStartupAudio = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")			//put under engine metasound?
 	TObjectPtr<USoundCue> EngineShutdownAudio = nullptr;
 
 	//interior audio?

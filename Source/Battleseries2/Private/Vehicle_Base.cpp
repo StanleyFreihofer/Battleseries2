@@ -194,10 +194,7 @@ void AVehicle_Base::Init_Chaos_VehicleInput(const FVehicleInput& VehicleInput)
 
 void AVehicle_Base::Init_VehicleAudio()
 {
-	VehicleCurrentState.GenericVehicleState.EngineAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), VehicleData->GenericVehicleAudio.ExteriorMetaSoundPreset);
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), VehicleData->GenericVehicleAudio.InteriorMetaSoundPreset);
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->bAllowSpatialization = false;
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->AttenuationSettings = nullptr;
+	VehicleCurrentState.GenericVehicleState.EngineAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), VehicleData->GenericVehicleAudio.EngineMetaSoundPreset);
 }
 
 void AVehicle_Base::Init_Helicopter()
@@ -910,52 +907,30 @@ void AVehicle_Base::UpdateEngineAudio()
 				const float Throttle = ChaosVehicleMovement->GetCurrentGear() < 0 ? ChaosVehicleMovement->GetBrakeInput() : ChaosVehicleMovement->GetThrottleInput();
 				const float Speed = GetCurrentSpeed_Chaos() / 60.f;
 				const float RPM = ChaosVehicleMovement->GetEngineRotationSpeed() / ChaosVehicleMovement->EngineSetup.MaxRPM;
-				//exterior
 				VehicleCurrentState.GenericVehicleState.EngineAudioComponent->SetFloatParameter(FName("State_RPM"), FMath::Clamp(RPM, 0.f, 1.f));
 				VehicleCurrentState.GenericVehicleState.EngineAudioComponent->SetFloatParameter(FName("State_Speed"), FMath::Clamp(Speed, 0.f, 1.f));
 				VehicleCurrentState.GenericVehicleState.EngineAudioComponent->SetFloatParameter(FName("State_Throttle"), FMath::Clamp(FMath::Abs(Throttle), 0.f, 1.f));
-				//INTERIOR
-				VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->SetFloatParameter(FName("State_RPM"), FMath::Clamp(RPM, 0.f, 1.f));
-				VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->SetFloatParameter(FName("State_Speed"), FMath::Clamp(Speed, 0.f, 1.f));
-				VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->SetFloatParameter(FName("State_Throttle"), FMath::Clamp(FMath::Abs(Throttle), 0.f, 1.f));
 				break;
 			}
 		case EMovementType::Helicopter:
 			//update rotor audio
 			VehicleCurrentState.GenericVehicleState.EngineAudioComponent->SetFloatParameter(FName("Volume"), VehicleCurrentState.AircraftState.HelicopterState.RotorRPMs[0]);			//GetVelocity().Size()
-			VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->SetFloatParameter(FName("Pitch"), VehicleCurrentState.AircraftState.HelicopterState.RotorRPMs[0]);
 			break;
 	}
 }
 
 void AVehicle_Base::RefreshOccupantAudio()
 {
-	UAudioComponent* Ext = VehicleCurrentState.GenericVehicleState.EngineAudioComponent;
-	UAudioComponent* Int = VehicleCurrentState.GenericVehicleState.InteriorAudioComponent;
+	UAudioComponent* Engine = VehicleCurrentState.GenericVehicleState.EngineAudioComponent;
 	const bool bHearInterior = IsLocalHumanAboard() && !IsLocalHumanInThirdPerson();;
-
-	if (Int && bHearInterior)
+	
+	if (!Engine->IsPlaying())
 	{
-		if (!Int->IsPlaying())
-		{
-			Int->Play();
-			Int->SetTriggerParameter(FName("Event_Start"));
-		}
-		Int->AdjustVolume(0.3f, 1.f);
+		Engine->Play(); 
+		Engine->SetTriggerParameter(FName("Event_Start"));
 	}
-	else if (Int)
-	{
-		Int->AdjustVolume(0.3f, 0.f);
-	}
-	if (Ext)
-	{
-		Ext->SetVolumeMultiplier(bHearInterior ? 0.f : 1.f);
-	}
-	if (Ext && !bHearInterior && !Ext->IsPlaying())
-	{
-		Ext->Play(); 
-		Ext->SetTriggerParameter(FName("Event_Start"));
-	}
+	Engine->SetFloatParameter(FName("State_InteriorMix"), bHearInterior ? 1.f : 0.f);		//crossfade happens inside the graph
+	Engine->SetFloatParameter(FName("State_ExteriorMix"), bHearInterior ? 0.f : 1.f);
 }
 
 void AVehicle_Base::UpdateEngine_GV(bool StartEngine, int32 SeatIndex)
@@ -1504,8 +1479,6 @@ void AVehicle_Base::StartEngine()
 	
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->Activate();
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Start"));
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent.Get()->Activate();
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent.Get()->SetTriggerParameter(FName("Event_Start"));
 	RefreshOccupantAudio();
 }
 
@@ -1514,7 +1487,6 @@ void AVehicle_Base::StopEngine()
 	//shutdown engine audio
 	//add thing somewhere that allows for engine to stay on when exit seat?
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Stop"));
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent.Get()->SetTriggerParameter(FName("Event_Stop"));
 	GetWorldTimerManager().ClearTimer(EngineUpdateTimer);
 	UGameplayStatics::SpawnSoundAttached(VehicleData->GenericVehicleAudio.EngineShutdownAudio, GetRootComponent());		//move to metasound?
 	RefreshOccupantAudio();
