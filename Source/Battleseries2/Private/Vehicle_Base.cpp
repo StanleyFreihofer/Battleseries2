@@ -931,6 +931,8 @@ void AVehicle_Base::RefreshOccupantAudio()
 	}
 	Engine->SetFloatParameter(FName("State_InteriorMix"), bHearInterior ? 1.f : 0.f);		//crossfade happens inside the graph
 	Engine->SetFloatParameter(FName("State_ExteriorMix"), bHearInterior ? 0.f : 1.f);
+	
+	VehicleLoadoutManager->RefreshAllWeaponAudioMix();		//seat weapon audio follows the same interior/exterior rule
 }
 
 void AVehicle_Base::UpdateEngine_GV(bool StartEngine, int32 SeatIndex)

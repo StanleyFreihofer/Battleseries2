@@ -283,6 +283,11 @@ public:
 	TWeakObjectPtr<UAudioComponent> GetWAC(int32 SeatIndex);
 	// seat WAC only if WeaponIndex is the equipped weapon, else nullptr (audio for unequipped weapons is dropped)
 	UAudioComponent* GetWACForWeapon(int32 SeatIndex, int32 WeaponIndex);
+	// interior/exterior crossfade for the seat's weapon audio (same rule the engine audio uses)
+	UFUNCTION(BlueprintCallable)
+	void RefreshWeaponAudioMix(int32 SeatIndex);
+	UFUNCTION(BlueprintCallable)
+	void RefreshAllWeaponAudioMix();
 #pragma endregion
 	UFUNCTION(BlueprintCallable)
 	AVehicle_Base* GetOwnerVehicle();

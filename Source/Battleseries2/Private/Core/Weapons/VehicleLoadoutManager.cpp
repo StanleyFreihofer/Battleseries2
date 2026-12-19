@@ -977,7 +977,6 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::StartFire(int32 SeatInd
 	if (GetWAC(SeatIndex).IsValid())
 	{
 		GetWAC(SeatIndex).Get()->SetIntParameter(FName("State_AvailableShots"), CurrentWeapon.CurrentAmmoinMag);
-		//UBS2FunctionLibrary::HandleStartWAC(GetWAC(SeatIndex), CurrentWeapon);
 		GetWAC(SeatIndex).Get()->SetTriggerParameter(FName("Event_StartFire"));	
 	}
 		
@@ -1373,6 +1372,7 @@ void UVehicleLoadoutManager::EquipWeapon(int32 SeatIndex, int32 WeaponIndex)
 		}
 		WAC->SetFloatParameter(FName("Data_RPM"), StaticWeaponData.WeaponFirePerformance.RateOfFire);
 		WAC->Activate();
+		RefreshWeaponAudioMix(SeatIndex);		//SetSound/Activate starts from the graph defaults, so re-apply the crossfade
 	}
 
 	GetWorld()->GetTimerManager().SetTimerForNextTick([this, SeatIndex, WeaponIndex]()
@@ -1716,6 +1716,25 @@ UAudioComponent* UVehicleLoadoutManager::GetWACForWeapon(int32 SeatIndex, int32 
 	const FSeatWeaponSystem_Runtime* SeatWeaponSystem = VehicleWeaponSystem.Find(SeatIndex);
 	if (!SeatWeaponSystem || SeatWeaponSystem->SeatWeaponSystemState.EquippedWeaponState.CurrentWeaponIndex != WeaponIndex)	{ return nullptr; }
 	return SeatWeaponSystem->SeatWeaponSystemState.WeaponAudioComponent.Get();
+}
+
+void UVehicleLoadoutManager::RefreshWeaponAudioMix(int32 SeatIndex)
+{
+	UAudioComponent* WAC = GetWAC(SeatIndex).Get();
+	if (!WAC)	{ return; }
+
+	const AVehicle_Base* Vehicle = GetOwnerVehicle();
+	const bool bHearInterior = Vehicle && Vehicle->IsLocalHumanAboard() && !Vehicle->IsLocalHumanInThirdPerson();
+	WAC->SetFloatParameter(FName("State_InteriorMix"), bHearInterior ? 1.f : 0.f);		//crossfade happens inside the graph, same rule as the engine audio
+	WAC->SetFloatParameter(FName("State_ExteriorMix"), bHearInterior ? 0.f : 1.f);
+}
+
+void UVehicleLoadoutManager::RefreshAllWeaponAudioMix()
+{
+	for (const TPair<int32, FSeatWeaponSystem_Runtime>& Seat : VehicleWeaponSystem)
+	{
+		RefreshWeaponAudioMix(Seat.Key);
+	}
 }
 
 FName UVehicleLoadoutManager::GetEquippedWeaponIDInSeat(int32 SeatIndex) 
