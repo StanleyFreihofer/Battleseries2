@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "NiagaraComponent.h"
 #include "Data/Items/Weapons/WeaponEnums.h"
 #include "Data/Items/Weapons/Data_Weapon.h"
 #include "WeaponTypes.generated.h"
@@ -60,7 +61,13 @@ struct FWeaponState
 
 	UPROPERTY(VisibleAnywhere)
 	TArray<TWeakObjectPtr<AProjectile_Base>> InFlightProjectiles;
-	UPROPERTY(BlueprintReadWrite, EditAnywhere)
+	
+	UPROPERTY(VisibleAnywhere)
+	TArray<TWeakObjectPtr<UNiagaraComponent>> MuzzleVFXPool;
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//more than 1 muzzle (think of M142, any multi-barrel weapon)
+	TArray<int32> CurrentMuzzleIndexes;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FLockOnState LockOnState = FLockOnState();
 	
 	int32 UpdateCurrentAmmoinMag(int32 AmmoDelta, int32 MagSize) 
@@ -128,6 +135,7 @@ struct FWeaponState
 	void HandleBurstFire(const UObject* WorldContextObject, const float& TriggerDelay, const float& BurstSize)
 	{
 		//should be called on fire
+		if (CurrentFireMode != EFireMode::Burst)	{ return; }
 		CurrentBurstCount++;
 		if (HitBurstLimit(BurstSize))
 		{
@@ -136,6 +144,18 @@ struct FWeaponState
 		if (TriggerDelay > 0.f)
 		{
 			WorldContextObject->GetWorld()->GetTimerManager().SetTimer(TimerHandle_AutoFire, TriggerDelay, false);
+		}
+	}
+	
+	void PlayMuzzleFlash()
+	{
+		for (int32 MuzzleIndex : CurrentMuzzleIndexes)
+		{
+			if (!MuzzleVFXPool.IsValidIndex(MuzzleIndex)) { continue; }
+			if (UNiagaraComponent* VFX = MuzzleVFXPool[MuzzleIndex].Get())
+			{
+				VFX->Activate(true);
+			}
 		}
 	}
 };
@@ -158,28 +178,27 @@ struct FWeaponRaycastData_Runtime
 	TArray<FVector> MuzzleAimDirections;
 };
 
-
-USTRUCT(BlueprintType)
-struct FEquippedWeaponState
-{
-	GENERATED_BODY()
-
-	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	int32 CurrentWeaponIndex = 0;		//NOT USED BY INFANTRY, CONSIDER MOVING TO VEHICLE SIDE
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FWeaponRaycastData_Runtime RaycastData = FWeaponRaycastData_Runtime();
-};
-
 USTRUCT(BlueprintType)
 struct FBaseWeaponSystem_Runtime
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadWrite, EditAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TArray <FWeaponState> Weapons;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	FWeaponRaycastData_Runtime RaycastData = FWeaponRaycastData_Runtime();
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TWeakObjectPtr<UAudioComponent> WeaponAudioComponent = nullptr; 
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
-	FEquippedWeaponState EquippedWeaponState = FEquippedWeaponState();
+	int32 CurrentWeaponIndex = 0;		//NOT USED BY INFANTRY, CONSIDER MOVING TO VEHICLE SIDE
+	
+	FWeaponState& GetCurrentWeapon()
+	{
+		return Weapons[CurrentWeaponIndex];
+	}
 };
 
 USTRUCT(BlueprintType)

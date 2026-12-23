@@ -274,13 +274,13 @@ void UCharacterVehicleManager::CharacterEnterSeat(const FCharacterSeatContext& S
 void UCharacterVehicleManager::HandleEnterSeat_Gunner(const FCharacterSeatContext& SeatContext)
 {
 	TObjectPtr<UVehicleLoadoutManager> VWLC = GetCurrentVehicle()->VehicleLoadoutManager;
-	const FVehicleWeaponInstanceData& VWID = VWLC->GetVWID(GetCSI(), VWLC->GetCWIForSeat(GetCSI()), VWLC->GetEquippedWeaponIDInSeat(GetCSI()));
-	if (VWID.AttachmentInstanceData.bAttachCharacter)
+	const FVehicleWeaponInstanceData* VWID = VWLC->GetVWID(GetCSI(), VWLC->GetCWIForSeat(GetCSI()), VWLC->GetEquippedWeaponIDInSeat(GetCSI()));
+	if (VWID->AttachmentInstanceData.bAttachCharacter)
 	{
-		TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh = VWLC->VehicleWeaponSystem.Find(GetCSI())->SeatWeaponSystemState.WeaponSystemMesh;
+		TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh = VWLC->VehicleWeaponSystem.Find(GetCSI())->WeaponSystemMesh;
 		FAttachmentTransformRules AttachmentRules(EAttachmentRule::SnapToTarget, false);
 		GetOwnerCharacter()->GetRootComponent()->AttachToComponent(WeaponMesh.Get(), AttachmentRules, FName("Test"));
-		//GetOwnerCharacter()->SetActorRelativeTransform(VWID.AttachmentInstanceData.CharacterTransform);
+		//GetOwnerCharacter()->SetActorRelativeTransform(VWID->AttachmentInstanceData.CharacterTransform);
 	}
 	else
 	{
@@ -505,12 +505,12 @@ void UCharacterVehicleManager::UpdateRangefinder_WindowedVehicle()
 	}
 
 	TWeakObjectPtr<UVehicleLoadoutManager> VWLC = GetCurrentVehicle()->VehicleLoadoutManager;
-	FVehicleWeapon_Runtime& CurrentWeapon = VWLC->GetEquippedWeaponInSeat(GetCSI());
+	FVehicleWeaponState& CurrentWeapon = VWLC->GetEquippedWeaponInSeat(GetCSI());
 	TArray<AActor*> IgnoreActors = {GetCurrentVehicle(), GetOwner() };
 	FTransform TraceTransform;
 	FVector PlayerEyePos;
 
-	switch (CurrentWeapon.VehicleWeaponInstanceData.WindowedAimAnchor)
+	switch (CurrentWeapon.VehicleWeaponInstanceData->WindowedAimAnchor)
 	{
 		case EWindowedAimAnchor::FreeAim:
 			TraceTransform = GetOwnerCharacter()->FPCamera->GetComponentTransform();
@@ -557,8 +557,8 @@ void UCharacterVehicleManager::UpdateRangefinder_WindowedVehicle()
 	// Retrieve Hit and Component Data
 	auto* WeaponSystem = VWLC->VehicleWeaponSystem.Find(GetCSI());
 
-	FHitResult& HitResult = WeaponSystem->SeatWeaponSystemState.EquippedWeaponState.RaycastData.RangefinderData;
-	TObjectPtr<UStaticMeshComponent> Quad = WeaponSystem->SeatWeaponSystemState.ReticleQuad.Get();
+	FHitResult& HitResult = WeaponSystem->BaseWeaponSystem.RaycastData.RangefinderData;
+	TObjectPtr<UStaticMeshComponent> Quad = WeaponSystem->ReticleQuad.Get();
 
 	FString SocketString = FString::Printf(TEXT("SC_%02d"), GetCSI());
 	FName SocketName = FName(*SocketString);
@@ -759,10 +759,10 @@ const FSeatData& UCharacterVehicleManager::GetCurrentSeatData()
 	return GetCurrentVehicle()->GetSeatData(GetCSI());
 }
 
-FSeatWeaponSystemState& UCharacterVehicleManager::GetCurrentSeatWeaponSystem()
+FSeatWeaponSystem_Runtime& UCharacterVehicleManager::GetCurrentSeatWeaponSystem()
 {
 	//assumes in a vehicle in a gunner seat
-	return GetCurrentVehicle()->VehicleLoadoutManager->VehicleWeaponSystem.Find(GetCSI())->SeatWeaponSystemState;
+	return *GetCurrentVehicle()->VehicleLoadoutManager->VehicleWeaponSystem.Find(GetCSI());
 }
 
 USkeletalMeshComponent* UCharacterVehicleManager::GetActiveCharacterAttachTarget()
@@ -772,8 +772,8 @@ USkeletalMeshComponent* UCharacterVehicleManager::GetActiveCharacterAttachTarget
 		return GetCurrentVehicle()->VehicleMeshComponent;	//default
 	}
 	
-	const FVehicleWeaponInstanceData& VWID = GetCurrentVehicle()->VehicleLoadoutManager->GetVWID(GetCSI(), GetCurrentVehicle()->VehicleLoadoutManager->GetCWIForSeat(GetCSI()), GetCurrentVehicle()->VehicleLoadoutManager->GetEquippedWeaponIDInSeat(GetCSI()));
-	if (VWID.AttachmentInstanceData.bAttachCharacter && GetCurrentSeatData().ViewMethod  == E_ViewMethod::Windowed)
+	const FVehicleWeaponInstanceData* VWID = GetCurrentVehicle()->VehicleLoadoutManager->GetVWID(GetCSI(), GetCurrentVehicle()->VehicleLoadoutManager->GetCWIForSeat(GetCSI()), GetCurrentVehicle()->VehicleLoadoutManager->GetEquippedWeaponIDInSeat(GetCSI()));
+	if (VWID->AttachmentInstanceData.bAttachCharacter && GetCurrentSeatData().ViewMethod  == E_ViewMethod::Windowed)
 	{
 		return GetCurrentSeatWeaponSystem().WeaponSystemMesh.Get();
 	}
@@ -790,9 +790,9 @@ FName UCharacterVehicleManager::GetIKAttachSocket(bool Foot, bool Left)
 	
 	if (GetCurrentSeatDefinition().SeatRole == ESeatRole::Gunner || GetCurrentSeatDefinition().SeatRole == ESeatRole::DriverGunner)
 	{
-		const FVehicleWeaponInstanceData& VWID  = GetCurrentVehicle()->VehicleLoadoutManager->GetVWID(GetCSI(), GetCurrentVehicle()->VehicleLoadoutManager->GetCWIForSeat(GetCSI()), GetCurrentVehicle()->VehicleLoadoutManager->GetEquippedWeaponIDInSeat(GetCSI()));
+		const FVehicleWeaponInstanceData* VWID  = GetCurrentVehicle()->VehicleLoadoutManager->GetVWID(GetCSI(), GetCurrentVehicle()->VehicleLoadoutManager->GetCWIForSeat(GetCSI()), GetCurrentVehicle()->VehicleLoadoutManager->GetEquippedWeaponIDInSeat(GetCSI()));
 		USkeletalMeshComponent* WeaponSystemMesh = GetCurrentSeatWeaponSystem().WeaponSystemMesh.Get();
-		if (VWID.AttachmentInstanceData.bAttachCharacter && WeaponSystemMesh)
+		if (VWID->AttachmentInstanceData.bAttachCharacter && WeaponSystemMesh)
 		{
 			return IKAttachSocket;	
 		}

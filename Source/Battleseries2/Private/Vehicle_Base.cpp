@@ -596,15 +596,15 @@ void AVehicle_Base::ApplyCamoToVehicle(FName CamoID)
 	{
 		FSeatWeaponSystem_Runtime& WeaponSystem = SeatWeaponSystem.Value;
 		//main weapon mesh attachment
-		if (SeatWeaponSystem.Value.SeatWeaponSystemState.WeaponSystemMesh.IsValid())
+		if (SeatWeaponSystem.Value.WeaponSystemMesh.IsValid())
 		{
-			ApplyCamoToAttachment(WeaponSystem.SeatWeaponSystemState.WeaponSystemMesh.Get(), WeaponSystem.SeatWeaponSystemState.WSAttachmentID, CamoID);
+			ApplyCamoToAttachment(WeaponSystem.WeaponSystemMesh.Get(), WeaponSystem.WSAttachmentID, CamoID);
 		}
 
 		//weapon decorative attachments
-		for (FVehicleWeapon_Runtime& WeaponSlot : WeaponSystem.Weapons)
+		for (FVehicleWeaponState& WeaponSlot : WeaponSystem.VehicleWeaponStates)
 		{
-			for (FDecorative_Runtime& Decorative : WeaponSlot.VehicleWeaponState.VehicleWeaponDecoratives)
+			for (FDecorative_Runtime& Decorative : WeaponSlot.VehicleWeaponDecoratives)
 			{
 				ApplyCamoToAttachment(Decorative.DecorativeMesh.Get(), Decorative.DecorativeAttachmentID, CamoID);
 			}
@@ -796,7 +796,7 @@ void AVehicle_Base::SetupGunner(int32 SeatIndex)
 
 void AVehicle_Base::DropGunner(int32 SeatIndex)
 {
-	VehicleLoadoutManager->UnequipWeapon(SeatIndex, VehicleLoadoutManager->GetCWIForSeat(SeatIndex), VehicleLoadoutManager->GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponState.BaseWeaponState.isFiring);
+	VehicleLoadoutManager->UnequipWeapon(SeatIndex, VehicleLoadoutManager->GetCWIForSeat(SeatIndex), VehicleLoadoutManager->VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon().isFiring);
 	VehicleLoadoutManager->GetWAC(SeatIndex)->Deactivate();
 }
 
@@ -1522,14 +1522,14 @@ UCameraComponent* AVehicle_Base::GetSeatWeaponCam(int32 SeatIndex)
 	}
 
 	int32 CWI = VehicleLoadoutManager->GetCWIForSeat(SeatIndex);
-	if (!WeaponSystem->Weapons.IsValidIndex(CWI))
+	if (!WeaponSystem->VehicleWeaponStates.IsValidIndex(CWI))
 	{
 		return nullptr;
 	}
 
-	FVehicleWeapon_Runtime& CurrentWeapon = VehicleLoadoutManager->VehicleWeaponSystem.Find(SeatIndex)->Weapons[CWI];
-	const FVehicleWeaponInstanceData& VWID = VehicleLoadoutManager->GetVWID(SeatIndex, CWI, CurrentWeapon.VehicleWeaponState.BaseWeaponState.WeaponID);
-	return VWID.bHasSpecialCam ? CurrentWeapon.VehicleWeaponState.WeaponTurretCamera : nullptr;
+	FVehicleWeaponState& CurrentWeapon = WeaponSystem->VehicleWeaponStates[CWI];
+	const FVehicleWeaponInstanceData* VWID = VehicleLoadoutManager->GetVWID(SeatIndex, CWI, WeaponSystem->BaseWeaponSystem.Weapons[CWI].WeaponID);
+	return VWID->bHasSpecialCam ? CurrentWeapon.WeaponTurretCamera : nullptr;
 }
 
 UCameraComponent* AVehicle_Base::GetRemoteActiveCam(int32 SeatIndex)

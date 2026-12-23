@@ -92,7 +92,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	const FSeatData& GetCurrentSeatData();
 	UFUNCTION(BlueprintCallable, BlueprintPure)
-	FSeatWeaponSystemState& GetCurrentSeatWeaponSystem();
+	FSeatWeaponSystem_Runtime& GetCurrentSeatWeaponSystem();
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	USkeletalMeshComponent* GetActiveCharacterAttachTarget();
 	UFUNCTION(BlueprintCallable, BlueprintPure)

@@ -233,7 +233,7 @@ void ULoadoutManager::Init_Loadout(FPlayerLoadoutConfig_Class ClassLoadout)
 
 void ULoadoutManager::Init_WeaponLoadout(TArray<FName> Weapons, TArray<FPlayerLoadoutConfig_Weapon> WeaponLoadouts)
 {
-	Loadout.WeaponSystem.BaseWeaponState.Weapons.SetNum(Weapons.Num());
+	Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.SetNum(Weapons.Num());
 	StaticWeaponDataCache.SetNum(Weapons.Num());
 	Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP.SetNum(Weapons.Num());
 	Loadout.WeaponSystem.InfantryWeaponState.WeaponState_TP.SetNum(Weapons.Num());
@@ -277,7 +277,7 @@ void ULoadoutManager::Init_Weapon(FName WeaponID, int32 WeaponIndex, FPlayerLoad
 	Init_WeaponMesh(NewTPState.WeaponMesh);
 	SetupWeaponMesh(NewTPState, WeaponID, WeaponIndex, false);
 	
-	Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex].WeaponID = WeaponID;
+	Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex].WeaponID = WeaponID;
 	check (UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID));
 	
 	StaticWeaponDataCache[WeaponIndex] = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID);
@@ -310,7 +310,7 @@ void ULoadoutManager::Init_WeaponState(int32 WeaponIndex)
 
 void ULoadoutManager::Init_WAC()
 {
-	Loadout.WeaponSystem.WeaponAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.DefaultWeaponMetaSound);
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponDefaults()->WeaponDefaults.DefaultWeaponMetaSound);
 }
 
 void ULoadoutManager::Init_AttachmentMesh(FWeaponAttachmentState& RuntimeSlotState, FInfantryWeaponState& WeaponToApplyTo, EAttachmentSlot AttachmentSlot)
@@ -495,7 +495,7 @@ void ULoadoutManager::UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<USkeletalM
 
 void ULoadoutManager::UpdateWeaponData(int32 WeaponIndex, FName WeaponID, FInfantryWeaponState WeaponState)
 {
-	Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex].WeaponID = WeaponID;
+	Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex].WeaponID = WeaponID;
 	StaticWeaponDataCache[WeaponIndex] = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID);
 
 	//add a bool or an int if it should fp, tp or both
@@ -684,9 +684,9 @@ void ULoadoutManager::ApplyWeaponStateModifiers(const TMap<EWeaponStateType, FWe
 {
 	for (const auto& Pair : Modifiers)
 	{
-		for (int32 i = 0; i < Loadout.WeaponSystem.BaseWeaponState.Weapons.Num(); i++)
+		for (int32 i = 0; i < Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.Num(); i++)
 		{
-			FWeaponState& Weapon = Loadout.WeaponSystem.BaseWeaponState.Weapons[i];
+			FWeaponState& Weapon = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[i];
 			const FWeaponStats_Runtime& Stats = Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[i];
 			
 			float ModifierValue = 0;
@@ -811,7 +811,7 @@ void ULoadoutManager::HandleScopeHUD(bool TurnOn)
 void ULoadoutManager::WeaponRangefinder()
 {
 	if (!HasCurrentWeapon()) { return; }		//timer can still fire on the frame we switch to a gadget
-	FHitResult OutHit = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData;
+	FHitResult OutHit = Loadout.WeaponSystem.BaseWeaponSystemState.RaycastData.RangefinderData;
 	FTransform CamTransform = GetOwnerCharacter()->FPCamera->GetComponentTransform();
 	bool LockOn = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability != EHomingCapability::NoHoming;
 	if (LockOn)
@@ -821,18 +821,18 @@ void ULoadoutManager::WeaponRangefinder()
 	else
 	{
 		UBS2FunctionLibrary::PerformLineTrace(this, CamTransform, OutHit, { GetOwner() }, false);
-		Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData = OutHit;
+		Loadout.WeaponSystem.BaseWeaponSystemState.RaycastData.RangefinderData = OutHit;
 	}
 
 	TWeakObjectPtr<USkeletalMeshComponent>& WeaponMesh = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponMesh;
-	Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.MuzzleAimDirections[0] = UBS2FunctionLibrary::GetAimDirectionFromMuzzle(OutHit, FName("Muzzle"), WeaponMesh.Get());
+	Loadout.WeaponSystem.BaseWeaponSystemState.RaycastData.MuzzleAimDirections[0] = UBS2FunctionLibrary::GetAimDirectionFromMuzzle(OutHit, FName("Muzzle"), WeaponMesh.Get());
 }
 
 #pragma region Homing/LockOn
 
 void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 {
-	FHitResult& RangefinderHitResult = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData;
+	FHitResult& RangefinderHitResult = Loadout.WeaponSystem.BaseWeaponSystemState.RaycastData.RangefinderData;
 	const FWeaponHomingData& StaticHomingData = GetCurrentWeaponStaticData()->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality;
 	
 	TArray<FHitResult> OutHits;
@@ -847,7 +847,7 @@ void ULoadoutManager::HandleHoming(FTransform TraceTransform)
 		{
 			//HandleLockOn
 			FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
-			UAudioComponent* WAC = Loadout.WeaponSystem.WeaponAudioComponent.Get();
+			UAudioComponent* WAC = Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get();
 			const bool bUpdateHUD = GetOwnerCharacter()->IsLocalHuman();
 			const int32 WeaponIndex = GetCurrentWeaponIndex();
 
@@ -873,12 +873,12 @@ FTimerDelegate ULoadoutManager::MakeLockOnTimerDelegate(int32 WeaponIndex, bool 
 {
 	return FTimerDelegate::CreateWeakLambda(this, [this, WeaponIndex, bAcquired]()
 	{
-		if (!Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(WeaponIndex) || !StaticWeaponDataCache.IsValidIndex(WeaponIndex)) { return; }
+		if (!Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.IsValidIndex(WeaponIndex) || !StaticWeaponDataCache.IsValidIndex(WeaponIndex)) { return; }
 
-		FWeaponState& Weapon = Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex];
+		FWeaponState& Weapon = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex];
 		const EHomingCapability Capability = StaticWeaponDataCache[WeaponIndex]->WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability;
 		const bool bHUD = GetOwnerCharacter()->IsLocalHuman();
-		UAudioComponent* WAC = Loadout.WeaponSystem.WeaponAudioComponent.Get();
+		UAudioComponent* WAC = Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get();
 
 		if (bAcquired)
 		{
@@ -942,8 +942,8 @@ void ULoadoutManager::StartFire()
 {
 	//fires exactly once
 	//assumes canfire is true
-	UBS2FunctionLibrary::HandleStartWAC(Loadout.WeaponSystem.WeaponAudioComponent, *GetCurrentWeaponBaseState());
-	Loadout.WeaponSystem.WeaponAudioComponent.Get()->SetTriggerParameter(FName("Event_StartFire"));
+	UBS2FunctionLibrary::HandleStartWAC(Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent, *GetCurrentWeaponBaseState());
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get()->SetTriggerParameter(FName("Event_StartFire"));
 	GetCurrentWeaponBaseState()->isFiring = true;
 	
 	if (GetOwnerCharacter()->CharacterState.CharacterMovementState.CurrentMovementMode == ECharacterMovementMode::Sprinting)
@@ -1002,7 +1002,7 @@ void ULoadoutManager::ShootSimProjectile()
 	
 	const FInfantryWeaponData& StaticWeaponData = *GetCurrentWeaponStaticData();
 	FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
-	FEquippedWeaponState& EWS = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState;
+	FBaseWeaponSystem_Runtime& WeaponSystem = Loadout.WeaponSystem.BaseWeaponSystemState;
 	
 	//const FMunitionDamageData& MunitionDamageData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetProjectileDataRow(StaticWeaponData.WeaponFirePerformanceData.MunitionID)->MunitionDamageData;
 	
@@ -1014,7 +1014,7 @@ void ULoadoutManager::ShootSimProjectile()
 		MuzzleLocation,
 		StaticWeaponData.WeaponFirePerformanceData.MuzzleVelocity,
 		StaticWeaponData.WeaponFirePerformanceData.GravityScale,
-		EWS.RaycastData.MuzzleAimDirections[0],
+		WeaponSystem.RaycastData.MuzzleAimDirections[0],
 		UBS2FunctionLibrary::GetProjectileSystem(this)
 	);
 }
@@ -1023,7 +1023,7 @@ void ULoadoutManager::HandleShootProjectileActor()
 {
 	const FInfantryWeaponData& StaticWeaponData = *GetCurrentWeaponStaticData();
 	FLockOnState& LockOnState = GetCurrentWeaponBaseState()->LockOnState;
-	FHitResult& HitResult = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.RangefinderData;
+	FHitResult& HitResult = Loadout.WeaponSystem.BaseWeaponSystemState.RaycastData.RangefinderData;
 	TWeakObjectPtr<AProjectile_Base> FiredProjectile = nullptr;
 	if (GetCurrentWeaponStaticData()->InfantryWeaponAmmoData.isProjectileMounted)
 	{
@@ -1031,7 +1031,7 @@ void ULoadoutManager::HandleShootProjectileActor()
 	}
 	else
 	{
-		FVector& AimDirection = Loadout.WeaponSystem.BaseWeaponState.EquippedWeaponState.RaycastData.MuzzleAimDirections[0];
+		FVector& AimDirection = Loadout.WeaponSystem.BaseWeaponSystemState.RaycastData.MuzzleAimDirections[0];
 		FTransform MuzzleTransform = UBS2FunctionLibrary::GetMuzzleTransform(FName("Muzzle"), GetCurrentInfantryWeaponState_FP().WeaponMesh);
 		UBS2FunctionLibrary::ShootUnmountedMunitionActor(Cast<APawn>(GetOwner()), {GetOwner()}, AimDirection, MuzzleTransform, StaticWeaponData.WeaponFirePerformanceData.MunitionID, StaticWeaponData.WeaponFunctionalityData.BaseWeaponFunctionality.HomingFunctionality.HomingCapability, LockOnState, HitResult);
 	}
@@ -1097,19 +1097,10 @@ void ULoadoutManager::CeaseFire()
 	if (!HasCurrentWeapon()) { return; }		//input release can arrive while a gadget is held
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 	
-	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_StopFire"));
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetTriggerParameter(FName("Event_StopFire"));
 	GetOwnerCharacter()->CharacterState.CharacterMovementState.canSprint = true;
 	
 	CurrentWeapon.StopWeaponFire(this);
-	
-	/**
-	if (CurrentWeapon.CurrentFireMode == EFireMode::Auto || CurrentWeapon.CurrentFireMode == EFireMode::Burst && GetWorld()->GetTimerManager().IsTimerActive(CurrentWeapon.TimerHandle_AutoFire))
-	{
-		GetWorld()->GetTimerManager().ClearTimer(CurrentWeapon.TimerHandle_AutoFire);
-	}
-	CurrentWeapon.isFiring = false;
-	CurrentWeapon.CurrentBurstCount = 0;
-	**/
 }
 
 void ULoadoutManager::DryFire()
@@ -1122,7 +1113,7 @@ void ULoadoutManager::DryFire()
 		CurrentWeapon.canFire = false;
 	}
 	
-	Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_DryFire"));
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetTriggerParameter(FName("Event_DryFire"));
 }
 
 void ULoadoutManager::FireWeapon()
@@ -1300,7 +1291,7 @@ void ULoadoutManager::OnReloadFinished(UAnimMontage* Montage, bool bInterrupted,
 {
 	UE_LOG(LogTemp, Warning, TEXT("[WLC::OnReloadFinished"));
 	FWeaponStats_Runtime& CurrentWeaponStats = Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[WeaponIndex];
-	FWeaponState& CurrentWeapon = Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex];
+	FWeaponState& CurrentWeapon = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex];
 	const FInfantryWeaponData* StaticWeaponData = StaticWeaponDataCache[WeaponIndex];
 	FInfantryWeaponState& InfantryWeaponState_FP = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex];
 
@@ -1345,7 +1336,7 @@ void ULoadoutManager::OnReloadFinished(UAnimMontage* Montage, bool bInterrupted,
 	UBS2FunctionLibrary::CalculateReload(MagSize, CurrentWeapon.CurrentAmmoinMag, CurrentWeapon.CurrentReserveAmmo, NewCAM, NewCRA);
 	CurrentWeapon.CurrentAmmoinMag = NewCAM;
 	CurrentWeapon.CurrentReserveAmmo = NewCRA;
-	Loadout.WeaponSystem.WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), NewCAM);
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), NewCAM);
 	if (GetOwnerCharacter()->IsLocalHuman())
 	{
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
@@ -1396,7 +1387,7 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 	switch (NewItemType)
 	{
 		case ECharacterItemType::Weapon:
-			if (!Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(NewItemIndex))	{ return; }
+			if (!Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.IsValidIndex(NewItemIndex))	{ return; }
 			break;
 		case ECharacterItemType::Gadget:
 			if (!Loadout.Gadgets.IsValidIndex(NewItemIndex))	{ return;	}
@@ -1455,7 +1446,7 @@ void ULoadoutManager::TransitionFromItem(int32 PreviousItemIndex, ECharacterItem
 	switch (LoadoutCategory)
 	{
 		case ECharacterItemType::Weapon:
-			Loadout.WeaponSystem.BaseWeaponState.Weapons[PreviousItemIndex].isEquipped = false;
+			Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[PreviousItemIndex].isEquipped = false;
 			UpdateWeaponSlotVisibility(PreviousItemIndex, true);
 			break;
 		case ECharacterItemType::Gadget:
@@ -1499,7 +1490,7 @@ void ULoadoutManager::UnequipWeapon(int32 PreviousWeaponIndex)
 		GetWorld()->GetTimerManager().ClearTimer(CombatState.RangefinderTimer);
 	}
 	
-	if (Loadout.WeaponSystem.BaseWeaponState.Weapons[PreviousWeaponIndex].isReloading)
+	if (Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[PreviousWeaponIndex].isReloading)
 	{
 		TSoftObjectPtr<UAnimMontage> FPReloadMontage = GetWeaponReloadData_FP(PreviousWeaponIndex).ReloadWeaponMontage;	
 		FPArmsAnimInstance->Montage_Stop(0.1f, FPReloadMontage.Get());
@@ -1582,8 +1573,8 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 	
 	UpdateWeaponSlotVisibility(WeaponIndex, false);
 	//UpdateWAC (move to FunctionLibrary?)
-	Loadout.WeaponSystem.WeaponAudioComponent.Get()->SetSound(StaticWeaponData.BaseWeaponAudioData.LocalSound.Get());	//preloaded by Init_Loadout
-	Loadout.WeaponSystem.WeaponAudioComponent->SetFloatParameter(FName("Data_RPM"), StaticWeaponData.WeaponFirePerformanceData.RateOfFire);
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get()->SetSound(StaticWeaponData.BaseWeaponAudioData.LocalSound.Get());	//preloaded by Init_Loadout
+	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetFloatParameter(FName("Data_RPM"), StaticWeaponData.WeaponFirePerformanceData.RateOfFire);
 
 	if (!GetWorld()->GetTimerManager().IsTimerActive(CombatState.RangefinderTimer))
 	{
@@ -1686,7 +1677,7 @@ void ULoadoutManager::ToggleFireMode()
 	if (bSwitched)
 	{
 		//UGameplayStatics::PlaySound2D(GetOwner(), GetCurrentWeaponStaticData()->InfantryWeaponAudioData.SelectFireModeSFX.LoadSynchronous());
-		Loadout.WeaponSystem.WeaponAudioComponent->SetTriggerParameter(FName("Event_SelectFire"));
+		Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetTriggerParameter(FName("Event_SelectFire"));
 		if (GetOwnerCharacter()->IsLocalHuman())
 		{
 			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_FireMode(CurrentWeapon.CurrentFireMode);
@@ -1812,7 +1803,7 @@ void ULoadoutManager::UpdateScope(int32 NewOpticIndex)
 void ULoadoutManager::UpdateCurrentWeaponStats(int32 WeaponIndex)
 {
 	FWeaponStats_Runtime& RuntimeStats = Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[WeaponIndex];
-	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex].WeaponID;
+	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex].WeaponID;
 	const FInfantryWeaponData* StaticWeaponData = StaticWeaponDataCache[WeaponIndex];
 	
 	//runtime stats after being modified will be used to fill state
@@ -2154,7 +2145,7 @@ void ULoadoutManager::OnDeployedVehicleGadgetReady()
 
 int32 ULoadoutManager::GetNumWeapons()
 {
-	return Loadout.WeaponSystem.BaseWeaponState.Weapons.Num();
+	return Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.Num();
 }
 
 int32 ULoadoutManager::GetNumGadgets()
@@ -2239,7 +2230,7 @@ int32 ULoadoutManager::GetCurrentWeaponIndex()
 {
 	if (!isInitialized) { return INDEX_NONE; }		//loadout still loading (see Init_Loadout)
 	const int32 WeaponIndex = GetWeaponIndexForSlot(Loadout.CurrentSlot);
-	return Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(WeaponIndex) ? WeaponIndex : INDEX_NONE;
+	return Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.IsValidIndex(WeaponIndex) ? WeaponIndex : INDEX_NONE;
 }
 
 int32 ULoadoutManager::GetCurrentGadgetIndex()
@@ -2407,7 +2398,7 @@ FTransform ULoadoutManager::GetSightTransform()
 float ULoadoutManager::GetSightDistance()
 {
 	if (!HasCurrentWeapon()) { return 0.f; }		//still loading, or current slot isn't a weapon (gadget held)
-	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCurrentWeaponIndex()].WeaponID;
+	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[GetCurrentWeaponIndex()].WeaponID;
 	const float& DefaultSightDistance = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultSightDistance;
 	FInfantryWeaponState& InfantryWeaponState = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()];
 	FName AttachmentID = NAME_None;
@@ -2431,7 +2422,7 @@ float ULoadoutManager::GetSightDistance()
 void ULoadoutManager::GetAimSpeeds(float& AimInSpeed, float& AimOutSpeed)
 {
 	if (!HasCurrentWeapon()) { AimInSpeed = 1.f; AimOutSpeed = 1.f; return; }		//still loading, or current slot isn't a weapon (gadget held)
-	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponState.Weapons[GetCurrentWeaponIndex()].WeaponID;
+	FName& WeaponID = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[GetCurrentWeaponIndex()].WeaponID;
 	const float& DefaultAimInSpeed = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultAimInSpeed;
 	const float& DefaultAimOutSpeed = UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID)->InfantryWeaponAimData.DefaultAimOutSpeed;
 	TMap<EAttachmentSlot, FWeaponAttachmentState>& WeaponAttachmentStates = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates;
@@ -2528,13 +2519,13 @@ FWeaponAttachmentState& ULoadoutManager::GetCurrentAttachmentInSlot(EAttachmentS
 FWeaponState& ULoadoutManager::GetBaseWeaponState(int32 WeaponIndex)
 {
 	//index can be invalid while the loadout is still loading (see Init_Loadout), Blueprint calls these every frame
-	if (!Loadout.WeaponSystem.BaseWeaponState.Weapons.IsValidIndex(WeaponIndex))
+	if (!Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.IsValidIndex(WeaponIndex))
 	{
 		static FWeaponState DefaultWeaponState;
 		DefaultWeaponState = FWeaponState();
 		return DefaultWeaponState;
 	}
-	return Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex];
+	return Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex];
 }
 
 FInfantryWeaponState& ULoadoutManager::GetCurrentInfantryWeaponState_FP()
@@ -2560,7 +2551,7 @@ FWeaponState* ULoadoutManager::GetCurrentWeaponBaseState()
 {
 	//nullptr if the current slot isn't a weapon - callers in weapon-only paths (fire/reload/aim) are guarded by GetIsCurrentSlotActuallyWeapon
 	const int32 WeaponIndex = GetCurrentWeaponIndex();
-	return (WeaponIndex != INDEX_NONE) ? &Loadout.WeaponSystem.BaseWeaponState.Weapons[WeaponIndex] : nullptr;
+	return (WeaponIndex != INDEX_NONE) ? &Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex] : nullptr;
 }
 
 TArray<const FInfantryWeaponData*> ULoadoutManager::GetStaticWeaponData()

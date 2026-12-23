@@ -19,7 +19,6 @@ class ULoadoutManager;
 class UDataManagerSubsystem;
 class UHUDSubsystem;
 struct FWeapon_Runtime;							//WeaponTypes.h
-struct FEquippedWeaponState;					//WeaponTypes.h
 struct FMunitionData;
 struct FWeaponHomingData;
 
@@ -32,19 +31,13 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnVehicleWeaponSystemCleared);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FWindowedRangefinder);
 
-USTRUCT(BlueprintType)									//contextualizes base weapon state data w/vehicle weapon specific state
-struct FVehicleWeaponState
+USTRUCT(BlueprintType)
+struct FVehicleWeaponState						//all specifically vehicle weapon state
 {
 	GENERATED_BODY()
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//cached for quick access, contains ID, base State
-	FWeaponState BaseWeaponState = FWeaponState();
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//more than 1 muzzle (think of M142, any multi-barrel weapon)
-	TArray<int32> CurrentMuzzleIndexes;
+	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TArray<FName> MuzzleSockets;
-	UPROPERTY(VisibleAnywhere)
-	TArray<TWeakObjectPtr<UNiagaraComponent>> MuzzleVFXPool;
 	UPROPERTY(VisibleAnywhere)
 	TArray<TWeakObjectPtr<AProjectile_Base>> CurrentMountedProjectiles;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
@@ -54,28 +47,20 @@ struct FVehicleWeaponState
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	TArray<FDecorative_Runtime> VehicleWeaponDecoratives;
+	
+	const FVehicleWeaponInstanceData* VehicleWeaponInstanceData = nullptr;				//cached for quick access, contains data that defines weapon context on vehicle
 };
 
 USTRUCT(BlueprintType)
-struct FVehicleWeapon_Runtime						//defines an entire weapon on the vehicle
+struct FSeatWeaponSystem_Runtime
 {
 	GENERATED_BODY()
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)					//get rid of this? merge all here?
-	FVehicleWeaponState VehicleWeaponState = FVehicleWeaponState();
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//cached for quick access, contains data that defines weapon context on vehicle
-	FVehicleWeaponInstanceData VehicleWeaponInstanceData = FVehicleWeaponInstanceData();
-};
-
-
-USTRUCT(BlueprintType)
-struct FSeatWeaponSystemState
-{
-	GENERATED_BODY()
-
+	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	FEquippedWeaponState EquippedWeaponState = FEquippedWeaponState();
+	FBaseWeaponSystem_Runtime BaseWeaponSystem = FBaseWeaponSystem_Runtime();
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	TArray<FVehicleWeaponState> VehicleWeaponStates;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)		//weapon mesh/separate turret
 	TWeakObjectPtr<USkeletalMeshComponent> WeaponSystemMesh = nullptr;
@@ -85,23 +70,13 @@ struct FSeatWeaponSystemState
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TWeakObjectPtr<UStaticMeshComponent> ReticleQuad = nullptr;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)		//one per seat, swapped to the equipped weapon's MetaSound in EquipWeapon (unequipped weapons play nothing)
-	TWeakObjectPtr<UAudioComponent> WeaponAudioComponent = nullptr;
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FName WSAttachmentID = NAME_None;
-};
-
-USTRUCT(BlueprintType)
-struct FSeatWeaponSystem_Runtime
-{
-	GENERATED_BODY()
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	TArray<FVehicleWeapon_Runtime> Weapons;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	FSeatWeaponSystemState SeatWeaponSystemState = FSeatWeaponSystemState();
+	
+	FVehicleWeaponState& GetCurrentVehicleWeapon()
+	{
+		return VehicleWeaponStates[BaseWeaponSystem.CurrentWeaponIndex];
+	}
 };
 
 USTRUCT(BlueprintType)
@@ -174,7 +149,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void HandleApplyWeaponDecoratives(int32 SeatIndex, int32 WeaponIndex, FName WeaponID);
 	UFUNCTION(BlueprintCallable)
-	void ApplyWeaponDecoratives(const TArray<FVehicleDecorative>& WeaponDecoratives, FVehicleWeapon_Runtime& RuntimeWeaponData);
+	void ApplyWeaponDecoratives(const TArray<FVehicleDecorative>& WeaponDecoratives, FVehicleWeaponState& RuntimeWeaponData);
 	UFUNCTION(BlueprintCallable)
 	void ConfigureWeaponCam(int32 SeatIndex, int32 WeaponIndex, FSeatWeaponSystem_Runtime& WeaponSystem);
 	UFUNCTION(BlueprintCallable)
@@ -198,8 +173,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void UpdateTurretCam(int32 SeatIndex, float TurretRotation, float TurretPitch);
 
-	UFUNCTION(BlueprintCallable)
-	const FVehicleWeaponInstanceData& GetVWID(int32 SeatIndex, int32 WeaponIndex, FName WeaponID);
+	const FVehicleWeaponInstanceData* GetVWID(int32 SeatIndex, int32 WeaponIndex, FName WeaponID);
 	UFUNCTION()
 	TWeakObjectPtr<AActor> GetCurrentViewTargetAtSeatIndex(int32 SeatIndex);
 
@@ -276,7 +250,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	int32& GetCWIForSeat(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
-	FVehicleWeapon_Runtime& GetEquippedWeaponInSeat(int32 SeatIndex);
+	FVehicleWeaponState& GetEquippedWeaponInSeat(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	UNiagaraComponent* DebugMuzzleVFXPool(int32 SeatIndex, int32 WeaponIndex);
 	UFUNCTION()

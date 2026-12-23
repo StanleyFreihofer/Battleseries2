@@ -75,7 +75,7 @@ struct FInfantryWeaponState
 USTRUCT(BlueprintType)
 struct FInfantryWeaponSystem
 {
-	//consider merging this entiere struct onfootweaponsystem!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+	//consider merging this entire struct onfootweaponsystem!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 	//each array item corresponds to weapon index
 	GENERATED_BODY()
 
@@ -98,13 +98,10 @@ struct FOnFootWeaponSystem_Runtime
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FBaseWeaponSystem_Runtime BaseWeaponState = FBaseWeaponSystem_Runtime();			//contains WeaponID, Equipped WeaponState (CWI) and other basic runtime data for both weapons
+	FBaseWeaponSystem_Runtime BaseWeaponSystemState = FBaseWeaponSystem_Runtime();			//contains WeaponID, weaponaudiocomp and other basic runtime data for both weapons
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FInfantryWeaponSystem InfantryWeaponState = FInfantryWeaponSystem();
-	
-	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	TWeakObjectPtr<UAudioComponent> WeaponAudioComponent = nullptr; 
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TObjectPtr<USceneCaptureComponent2D> ScopeCamera = nullptr;
