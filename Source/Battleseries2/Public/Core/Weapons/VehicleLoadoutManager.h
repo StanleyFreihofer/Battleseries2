@@ -217,8 +217,6 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void StopFire(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
-	void StopWeaponSlotFire(int32 SeatIndex, int32 WeaponIndex);
-	UFUNCTION(BlueprintCallable)
 	bool SwitchWeapon(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
 	void EquipWeapon(int32 SeatIndex, int32 WeaponIndex);

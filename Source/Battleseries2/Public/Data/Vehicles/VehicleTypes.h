@@ -26,10 +26,10 @@ struct FSeatState
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)			//occupant name string instead?
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//occupant name string instead?
 	bool isOccupied = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, NotReplicated)		//stays local
 	bool UpdateHUD = false;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)		//matches static data list in order

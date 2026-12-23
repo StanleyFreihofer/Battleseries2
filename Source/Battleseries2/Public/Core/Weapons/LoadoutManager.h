@@ -287,8 +287,6 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		UFUNCTION(BlueprintCallable)
 		void CeaseFire();
 		UFUNCTION(BlueprintCallable)
-		void DryFire();
-		UFUNCTION(BlueprintCallable)
 		void FireWeapon();
 		UFUNCTION(BlueprintCallable)
 		void HandleAmmoDepletion();

@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "NiagaraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Data/Items/Weapons/WeaponEnums.h"
 #include "Data/Items/Weapons/Data_Weapon.h"
 #include "WeaponTypes.generated.h"
@@ -100,9 +102,13 @@ struct FWeaponState
 		canFire = CanWeaponFire();
 	}
 	
-	static int32 GetMaxMagSize(bool canRoundBeChambered, int32 BaseMagSize)
+	int32 GetMaxMagSize(bool canRoundBeChambered, int32 BaseMagSize) const
 	{
-		return canRoundBeChambered ? BaseMagSize + 1 : BaseMagSize;
+		if (canRoundBeChambered && CurrentAmmoinMag > 0)
+		{
+			return BaseMagSize + 1;
+		}
+		return BaseMagSize;
 	}
 
 	bool CanWeaponReload(bool canRoundBeChambered, int32 BaseMagSize) const
@@ -123,6 +129,17 @@ struct FWeaponState
 	void StopWeaponFire(const UObject* WorldContextObject)
 	{
 		//outside of this any related exterior state and things like audio would have to be stopped as well
+		WorldContextObject->GetWorld()->GetTimerManager().SetTimerForNextTick([Pool = MuzzleVFXPool]()
+		{
+			for (const TWeakObjectPtr<UNiagaraComponent>& VFX : Pool)
+			{
+				if (VFX.IsValid())
+				{
+					VFX->Deactivate();
+				}
+			}
+		});
+		
 		if (CurrentFireMode == EFireMode::Auto || CurrentFireMode == EFireMode::Burst && WorldContextObject->GetWorld()->GetTimerManager().IsTimerActive(TimerHandle_AutoFire))
 		{
 			WorldContextObject->GetWorld()->GetTimerManager().ClearTimer(TimerHandle_AutoFire);
@@ -158,6 +175,21 @@ struct FWeaponState
 			}
 		}
 	}
+	
+	void CalculateReload(int32 MagSize, int32& OutCAM, int32& OutCRA) const
+	{
+		int32 BulletsFiredFromMag = MagSize - CurrentAmmoinMag;
+		int32 BulletsToLoad = FMath::Min(BulletsFiredFromMag, CurrentReserveAmmo);
+		OutCRA = CurrentReserveAmmo - BulletsToLoad;
+		OutCAM = CurrentAmmoinMag + BulletsToLoad;
+	}
+	
+	void ReloadWeapon(int32 MagSize)
+	{
+		CalculateReload(MagSize, CurrentAmmoinMag, CurrentReserveAmmo);
+		isReloading = false;
+        HandleCanWeaponFire();
+	}
 };
 
 USTRUCT(BlueprintType)
@@ -192,12 +224,145 @@ struct FBaseWeaponSystem_Runtime
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TWeakObjectPtr<UAudioComponent> WeaponAudioComponent = nullptr; 
 
-	UPROPERTY(BlueprintReadWrite, EditAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	int32 CurrentWeaponIndex = 0;		//NOT USED BY INFANTRY, CONSIDER MOVING TO VEHICLE SIDE
 	
 	FWeaponState& GetCurrentWeapon()
 	{
 		return Weapons[CurrentWeaponIndex];
+	}
+	
+	void UpdateWeaponIndex()
+	{
+		CurrentWeaponIndex = (CurrentWeaponIndex + 1) % Weapons.Num();
+	}
+	
+	bool SwitchWeapon()
+	{
+		//returns if switched weapon or not
+		int32 PWI = CurrentWeaponIndex;
+		UpdateWeaponIndex();
+		return PWI != CurrentWeaponIndex;
+	}
+	
+	void WAC_StopFire()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent->SetTriggerParameter(FName("Event_StopFire"));
+		}
+	}
+	
+	void WAC_StartFire()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			if (!WeaponAudioComponent.Get()->IsActive())
+			{
+				WeaponAudioComponent.Get()->Activate();
+			}
+			WeaponAudioComponent->SetTriggerParameter(FName("Event_StartFire"));
+		}
+	}
+	
+	void WAC_DryFire()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent->SetTriggerParameter(FName("Event_DryFire"));
+		}
+	}
+	
+	void WAC_SelectFire()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent->SetTriggerParameter(FName("Event_SelectFire"));
+		}
+	}
+	
+	void WAC_WeaponReady()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent->SetTriggerParameter(FName("Event_WeaponReady"));
+		}
+	}
+	
+	void SetupWAC()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			if (!WeaponAudioComponent.Get()->IsActive())
+			{
+				WeaponAudioComponent.Get()->Activate();
+			}
+			if (GetCurrentWeapon().CurrentFireMode == EFireMode::Single)
+			{
+				WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), 1);
+			}
+			else
+			{
+				WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), GetCurrentWeapon().CurrentAmmoinMag);
+			}
+		}
+	}
+	
+	void UpdateWAC(TSoftObjectPtr<UMetaSoundSource> MetaSoundSource, float ROF)
+	{
+		if (MetaSoundSource.IsValid() && WeaponAudioComponent.Get()->GetSound() != MetaSoundSource.Get())
+		{
+			WeaponAudioComponent.Get()->SetSound(MetaSoundSource.Get());	
+		}
+		WeaponAudioComponent->SetFloatParameter(FName("Data_RPM"), ROF);
+	}
+	
+	void ReloadWeapon(int32 WeaponIndex, int32 MagSize)
+	{
+		Weapons[WeaponIndex].ReloadWeapon(MagSize);
+		if (WeaponIndex == CurrentWeaponIndex && WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), Weapons[WeaponIndex].CurrentAmmoinMag);
+		}
+	}
+	
+	void ReloadCurrentWeapon(int32 MagSize)
+	{
+		ReloadWeapon(CurrentWeaponIndex, MagSize);
+	}
+	
+	void DryFireCurrentWeapon()
+	{
+		if (GetCurrentWeapon().canFire)
+		{
+			GetCurrentWeapon().canFire = false;
+		}
+		WAC_DryFire();
+	}
+	
+	void StartCurrentWeaponFire()
+	{
+		SetupWAC();
+		WAC_StartFire();
+		GetCurrentWeapon().isFiring = true;
+	}
+	
+	void StopWeaponFire(int32 WeaponIndex, UObject* WorldContextObject)
+	{
+		if (Weapons[WeaponIndex].isFiring)
+		{
+			WAC_StopFire();
+		}
+		Weapons[WeaponIndex].StopWeaponFire(WorldContextObject);
+	}
+	
+	void StopCurrentWeaponFire(UObject* WorldContextObject)
+	{
+		if (GetCurrentWeapon().isFiring)
+		{
+			WAC_StopFire();
+		}
+		GetCurrentWeapon().StopWeaponFire(WorldContextObject);
 	}
 };
 

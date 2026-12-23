@@ -61,32 +61,45 @@ public:
 #pragma endregion
 
 #pragma region AssetLoading
+	//function overloading: several functions called AppendPath, each taking a different second parameter. The compiler looks at the type you pass in and picks the one that matches:
 	// --- Soft path gathering (C++ only, no UFUNCTION: templates can't be reflected) ---
 	static void AppendPath(TArray<FSoftObjectPath>& Out, const FSoftObjectPath& Path)
 	{
-		if (Path.IsValid()) { Out.AddUnique(Path); }
+		if (Path.IsValid())
+		{
+			Out.AddUnique(Path);
+		}
 	}
 
 	template<typename T>
 	static void AppendPath(TArray<FSoftObjectPath>& Out, const TSoftObjectPtr<T>& Asset)
 	{
-		if (!Asset.IsNull()) { Out.AddUnique(Asset.ToSoftObjectPath()); }
+		if (!Asset.IsNull())
+		{
+			Out.AddUnique(Asset.ToSoftObjectPath());
+		}
 	}
 
 	template<typename T>
 	static void AppendPath(TArray<FSoftObjectPath>& Out, const TSoftClassPtr<T>& Class)
 	{
-		if (!Class.IsNull()) { Out.AddUnique(Class.ToSoftObjectPath()); }
+		if (!Class.IsNull())
+		{
+			Out.AddUnique(Class.ToSoftObjectPath());
+		}
 	}
 
 	template<typename T>
 	static void AppendPath(TArray<FSoftObjectPath>& Out, const TArray<T>& Assets)
 	{
-		for (const T& Asset : Assets) { AppendPath(Out, Asset); }
+		for (const T& Asset : Assets)
+		{
+			AppendPath(Out, Asset);
+		}
 	}
 
 	template<typename... TAssets>
-	static TArray<FSoftObjectPath> GatherPaths(const TAssets&... Assets)	// "TAssets&..." = function parameter pack: any number of ARGUMENTS, one per type
+	static TArray<FSoftObjectPath> GatherPaths(const TAssets&... Assets)	//... means it can accept any number of ARGUMENTS (eg. static meshes, textures, skeletal meshes, etc)
 	{
 		TArray<FSoftObjectPath> Out;
 		(AppendPath(Out, Assets), ...);

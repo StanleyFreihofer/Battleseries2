@@ -207,7 +207,7 @@ void ULoadoutManager::Init_Loadout(FPlayerLoadoutConfig_Class ClassLoadout)
 	//load everything this loadout can use BEFORE building it, so nothing loads mid-game (fire, reload, equip, deploy)
 	TArray<FSoftObjectPath> AssetsToLoad = LoadoutAssets::GatherLoadoutAssets(UBS2FunctionLibrary::GetDataSubsystem(this), WeaponIDs, FinalWeaponLoadouts, GadgetIDs);
 
-	//3. build the loadout once everything is in memory (weak lambda: skipped if this component is destroyed before the load finishes)
+	//build the loadout once everything is in memory (weak lambda: skipped if this component is destroyed before the load finishes)
 	//isInitialized = false;
 	FStreamableDelegate OnLoadoutAssetsLoaded = FStreamableDelegate::CreateWeakLambda(this, [this, WeaponIDs, FinalWeaponLoadouts, GadgetIDs]()
 	{
@@ -219,8 +219,8 @@ void ULoadoutManager::Init_Loadout(FPlayerLoadoutConfig_Class ClassLoadout)
 		Init_GadgetLoadout(GadgetIDs);
 	});
 
-	//2. request the load and KEEP the handle (replacing an old handle releases the previous loadout's assets,
-	//   but only after this request already holds the ones both loadouts share)
+	//request the load and KEEP the handle (replacing an old handle releases the previous loadout's assets,
+	//but only after this request already holds the ones both loadouts share)
 	if (AssetsToLoad.IsEmpty())
 	{
 		LoadoutAssetsHandle.Reset();
@@ -899,6 +899,7 @@ void ULoadoutManager::HandleStartFire()
 {
 	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
 	if (!GetIsCurrentSlotActuallyWeapon()) { return; }
+	if (CombatState.isSwitchingItems) { return; }
 	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 
  	if (!CurrentWeapon.canFire)
@@ -906,7 +907,8 @@ void ULoadoutManager::HandleStartFire()
 		if (CurrentWeapon.CurrentAmmoinMag <= 0 && !CombatState.isAttemptingToFire)
 		{
 			CombatState.isAttemptingToFire = true;
-			DryFire();
+			Loadout.WeaponSystem.BaseWeaponSystemState.DryFireCurrentWeapon();
+			//DryFire();
 		}
 		return;
 	}
@@ -942,9 +944,7 @@ void ULoadoutManager::StartFire()
 {
 	//fires exactly once
 	//assumes canfire is true
-	UBS2FunctionLibrary::HandleStartWAC(Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent, *GetCurrentWeaponBaseState());
-	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get()->SetTriggerParameter(FName("Event_StartFire"));
-	GetCurrentWeaponBaseState()->isFiring = true;
+	Loadout.WeaponSystem.BaseWeaponSystemState.StartCurrentWeaponFire();		
 	
 	if (GetOwnerCharacter()->CharacterState.CharacterMovementState.CurrentMovementMode == ECharacterMovementMode::Sprinting)
 	{
@@ -1095,25 +1095,9 @@ void ULoadoutManager::CeaseFire()
 	//just because fire is ceased, it SHOULD NOT be assumed that weapon cannot fire
 	CombatState.isAttemptingToFire = false;
 	if (!HasCurrentWeapon()) { return; }		//input release can arrive while a gadget is held
-	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
 	
-	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetTriggerParameter(FName("Event_StopFire"));
 	GetOwnerCharacter()->CharacterState.CharacterMovementState.canSprint = true;
-	
-	CurrentWeapon.StopWeaponFire(this);
-}
-
-void ULoadoutManager::DryFire()
-{
-	//play whatever dryfire sound and animation
-	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
-
-	if (CurrentWeapon.canFire)
-	{
-		CurrentWeapon.canFire = false;
-	}
-	
-	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetTriggerParameter(FName("Event_DryFire"));
+	Loadout.WeaponSystem.BaseWeaponSystemState.StopCurrentWeaponFire(this);
 }
 
 void ULoadoutManager::FireWeapon()
@@ -1202,7 +1186,7 @@ void ULoadoutManager::HandleAmmoDepletion()
 			if (CurrentWeapon.CurrentAmmoinMag <= 0)
 			{
 				CeaseFire();
-				DryFire();
+				Loadout.WeaponSystem.BaseWeaponSystemState.DryFireCurrentWeapon();
 			}
 			break;
 		case EAmmoDepletionMethod::Heat:
@@ -1291,58 +1275,33 @@ void ULoadoutManager::OnReloadFinished(UAnimMontage* Montage, bool bInterrupted,
 {
 	UE_LOG(LogTemp, Warning, TEXT("[WLC::OnReloadFinished"));
 	FWeaponStats_Runtime& CurrentWeaponStats = Loadout.WeaponSystem.InfantryWeaponState.CurrentWeaponStats[WeaponIndex];
-	FWeaponState& CurrentWeapon = Loadout.WeaponSystem.BaseWeaponSystemState.Weapons[WeaponIndex];
+	FBaseWeaponSystem_Runtime& WeaponSystem = Loadout.WeaponSystem.BaseWeaponSystemState;
+	FWeaponState& CurrentWeapon = WeaponSystem.Weapons[WeaponIndex];
 	const FInfantryWeaponData* StaticWeaponData = StaticWeaponDataCache[WeaponIndex];
 	FInfantryWeaponState& InfantryWeaponState_FP = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex];
 
 	TWeakObjectPtr<ACharacter_Base> Character = GetOwnerCharacter();
 	USkeletalMeshComponent* FPArms = Character->FPArms;
 	
-	/**
-	FString ReloadSocketString = FString::Printf(TEXT("Socket_%s_R"), *GetCurrentWeaponRuntime()->WeaponID.ToString());
-	FString SocketString = FString::Printf(TEXT("Socket_%s"), *GetCurrentWeaponRuntime()->WeaponID.ToString());
-	FName ReloadAttachSocketName = FName(*ReloadSocketString);
-	FName AttachSocketName = FName(*SocketString);
-	if (FPArms->DoesSocketExist(ReloadAttachSocketName))			//assumes attached to ReloadSocket
-	{
-		InfantryWeaponState_FP.WeaponMesh->AttachToComponent(Character->FPArms, FAttachmentTransformRules(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, true), AttachSocketName);
-	}
-	if (!StaticWeaponData->InfantryWeaponAmmoData.ProjectileBoneToHide.IsNone())
-	{
-		InfantryWeaponState_FP.WeaponMesh->HideBoneByName(StaticWeaponData->InfantryWeaponAmmoData.ProjectileBoneToHide, EPhysBodyOp::PBO_None);
-	}
-	**/
-	
-	CurrentWeapon.isReloading = false;
-	CurrentWeapon.canFire = true;
 	if (!StaticWeaponData->WeaponFunctionalityData.canADSReload)
 	{
 		CombatState.canAim = true;
 	}
 	if (bInterrupted)
 	{
-		return;		//reload canceled, don't grant ammo for a reload that never finished
+		//reload canceled, don't grant ammo for a reload that never finished
+		CurrentWeapon.canFire = CurrentWeapon.CurrentAmmoinMag > 0;
+		CurrentWeapon.isReloading = false;
+		return;	
 	}
 	
-	int32 NewCAM, NewCRA, MagSize;
-	if (GetCurrentWeaponStaticData()->InfantryWeaponAmmoData.bCanRoundBeChambered && FMath::IsWithinInclusive(CurrentWeapon.CurrentAmmoinMag, 1, CurrentWeaponStats.MagSize))
-	{
-		MagSize = CurrentWeaponStats.MagSize + 1;
-	}
-	else
-	{
-		MagSize = CurrentWeaponStats.MagSize;
-	}
-	UBS2FunctionLibrary::CalculateReload(MagSize, CurrentWeapon.CurrentAmmoinMag, CurrentWeapon.CurrentReserveAmmo, NewCAM, NewCRA);
-	CurrentWeapon.CurrentAmmoinMag = NewCAM;
-	CurrentWeapon.CurrentReserveAmmo = NewCRA;
-	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), NewCAM);
+	int32 MagSize = CurrentWeapon.GetMaxMagSize(GetCurrentWeaponStaticData()->InfantryWeaponAmmoData.bCanRoundBeChambered, CurrentWeaponStats.MagSize);
+	WeaponSystem.ReloadWeapon(WeaponIndex, MagSize);		//all weapon state handled here
 	if (GetOwnerCharacter()->IsLocalHuman())
 	{
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CRACount(CurrentWeapon.CurrentReserveAmmo);
 	}
-	CurrentWeapon.HandleCanWeaponFire();
 }
 
 #pragma endregion
@@ -1404,6 +1363,7 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 		}
 	}
 	
+	CeaseFire();
 	CombatState.isSwitchingItems = true;
 	Loadout.CurrentSlot = NewLoadoutSlot;
 	
@@ -1572,9 +1532,7 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 	TObjectPtr<USkeletalMeshComponent> NewWeaponMesh = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponMesh.Get();
 	
 	UpdateWeaponSlotVisibility(WeaponIndex, false);
-	//UpdateWAC (move to FunctionLibrary?)
-	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent.Get()->SetSound(StaticWeaponData.BaseWeaponAudioData.LocalSound.Get());	//preloaded by Init_Loadout
-	Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetFloatParameter(FName("Data_RPM"), StaticWeaponData.WeaponFirePerformanceData.RateOfFire);
+	Loadout.WeaponSystem.BaseWeaponSystemState.UpdateWAC(StaticWeaponData.BaseWeaponAudioData.LocalSound.Get(), StaticWeaponData.WeaponFirePerformanceData.RateOfFire);
 
 	if (!GetWorld()->GetTimerManager().IsTimerActive(CombatState.RangefinderTimer))
 	{
@@ -1597,7 +1555,6 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 		WeaponEquipAnim = AnimData.WeaponAnimData.WeaponEquip;
 		FPEquipWeaponMontage = AnimData.FPWeaponAnimData.BaseItemAnimData.EquipMontage;
 	}
-	//both preloaded by Init_Loadout
 	if (WeaponEquipAnim.Get())
 	{
 		NewWeaponMesh->PlayAnimation(WeaponEquipAnim.Get(), false);
@@ -1611,6 +1568,8 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 	FWeaponState& CurrentWeapon = GetBaseWeaponState(GetCurrentWeaponIndex());
 	CurrentWeapon.isEquipped = true;
 	CombatState.isSwitchingItems = false;
+	Loadout.WeaponSystem.BaseWeaponSystemState.CurrentWeaponIndex = GetCurrentWeaponIndex();
+	
 	if (GetOwnerCharacter()->IsLocalHuman())
 	{
 		//EquipWeapon_Local
@@ -1677,7 +1636,7 @@ void ULoadoutManager::ToggleFireMode()
 	if (bSwitched)
 	{
 		//UGameplayStatics::PlaySound2D(GetOwner(), GetCurrentWeaponStaticData()->InfantryWeaponAudioData.SelectFireModeSFX.LoadSynchronous());
-		Loadout.WeaponSystem.BaseWeaponSystemState.WeaponAudioComponent->SetTriggerParameter(FName("Event_SelectFire"));
+		Loadout.WeaponSystem.BaseWeaponSystemState.WAC_SelectFire();	
 		if (GetOwnerCharacter()->IsLocalHuman())
 		{
 			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_FireMode(CurrentWeapon.CurrentFireMode);
