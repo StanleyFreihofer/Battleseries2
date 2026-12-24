@@ -865,7 +865,7 @@ void UVehicleLoadoutManager::SetupMuzzleSockets(TWeakObjectPtr<USkeletalMeshComp
 	VehicleWeaponState.MuzzleSockets = GetMuzzleSocketsInOrder(Mesh, SeatIndex, WeaponIndex, VehicleWeaponState.VehicleWeaponInstanceData->MuzzleType);
 	
 	StaticWeaponData.WeaponFX.MuzzleFlashFX.LoadSynchronous();
-	Weapon.UpdateMuzzleVFX(GetOwner(), VehicleWeaponState.VehicleWeaponInstanceData->FireMethod, VehicleWeaponState.MuzzleSockets, Mesh, StaticWeaponData.WeaponFirePerformance.RateOfFire, StaticWeaponData.WeaponFX);
+	Weapon.UpdateMuzzleVFX(GetOwner(), VehicleWeaponState.VehicleWeaponInstanceData->FireMethod, VehicleWeaponState.MuzzleSockets, Mesh, StaticWeaponData.WeaponFirePerformance.RateOfFire, StaticWeaponData.WeaponFX.MuzzleFlashFX);
 }
 
 TArray<FName> UVehicleLoadoutManager::GetMuzzleSocketsInOrder(TWeakObjectPtr<USkeletalMeshComponent> Mesh, int32 SeatIndex, int32 WeaponIndex, EMuzzleType MuzzleType)
@@ -1613,9 +1613,9 @@ FVehicleWeaponState& UVehicleLoadoutManager::GetEquippedWeaponInSeat(int32 SeatI
 
 UNiagaraComponent* UVehicleLoadoutManager::DebugMuzzleVFXPool(int32 SeatIndex, int32 WeaponIndex)
 {
-	if (VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.Weapons[WeaponIndex].MuzzleVFXPool.IsValidIndex(0))
+	if (VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.Weapons[WeaponIndex].MuzzleFlashVFXPool.IsValidIndex(0))
 	{
-		return VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.Weapons[WeaponIndex].MuzzleVFXPool[0].Get();
+		return VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.Weapons[WeaponIndex].MuzzleFlashVFXPool[0].Get();
 	}
 	return nullptr;
 }

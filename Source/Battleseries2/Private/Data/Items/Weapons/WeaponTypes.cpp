@@ -2,19 +2,19 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Utilities/BS2FunctionLibrary.h"
 
-void FWeaponState::UpdateMuzzleVFX(UObject* Owner, EFireMethod FireMethod, const TArray<FName>& MuzzleSockets, TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh, float RateOfFire, const FWeaponVFXData& VFX)
+void FWeaponState::UpdateMuzzleVFX(UObject* Owner, EFireMethod FireMethod, const TArray<FName>& MuzzleSockets, TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh, float RateOfFire, TSoftObjectPtr<UNiagaraSystem> VFX)
 {
-	for (const TWeakObjectPtr<UNiagaraComponent>& OldVFX : MuzzleVFXPool)
+	for (const TWeakObjectPtr<UNiagaraComponent>& OldVFX : MuzzleFlashVFXPool)
 	{
 		if (OldVFX.IsValid()) { OldVFX->DestroyComponent(); }
 	}
-	MuzzleVFXPool.Reset();
+	MuzzleFlashVFXPool.Reset();
 	
 	for (const FName& SocketName : MuzzleSockets)
 	{
 		//map with socket name?
-		TWeakObjectPtr<UNiagaraComponent> NewVFX = UBS2FunctionLibrary::CreateAndAttachNiagaraComp(Owner, WeaponMesh.Get(), SocketName, false, TEXT("User.RateOfFire"), UBS2FunctionLibrary::GetFireRate(RateOfFire), VFX.MuzzleFlashFX.Get());
-		MuzzleVFXPool.Add(NewVFX);
+		TWeakObjectPtr<UNiagaraComponent> NewVFX = UBS2FunctionLibrary::CreateAndAttachNiagaraComp(Owner, WeaponMesh.Get(), SocketName, false, TEXT("User.RateOfFire"), UBS2FunctionLibrary::GetFireRate(RateOfFire), VFX.Get());
+		MuzzleFlashVFXPool.Add(NewVFX);
 	}
 	switch (FireMethod)
 	{

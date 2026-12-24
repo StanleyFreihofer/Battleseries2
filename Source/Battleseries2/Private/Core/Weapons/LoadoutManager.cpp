@@ -303,7 +303,7 @@ void ULoadoutManager::Init_WeaponState(int32 WeaponIndex)
 	
 	Loadout.WeaponSystem.InfantryWeaponState.wasEquipped[WeaponIndex] = false;			//will play initial equip on 1st equip
 	FWeaponState& BaseWeaponState = GetBaseWeaponState(WeaponIndex);
-	BaseWeaponState.UpdateMuzzleVFX(GetOwner(), EFireMethod::Default, {FName("Muzzle")}, Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponMesh, StaticWeaponDataCache[WeaponIndex]->WeaponFirePerformanceData.RateOfFire, StaticWeaponDataCache[WeaponIndex]->WeaponVFXData);
+	BaseWeaponState.UpdateMuzzleVFX(GetOwner(), EFireMethod::Default, {FName("Muzzle")}, Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponMesh, StaticWeaponDataCache[WeaponIndex]->WeaponFirePerformanceData.RateOfFire, StaticWeaponDataCache[WeaponIndex]->WeaponVFXData.MuzzleFlashFX.Get());
 	BaseWeaponState.CurrentAmmoinMag = GetMaxMagSize(WeaponIndex);
 	BaseWeaponState.CurrentReserveAmmo = CurrentWeaponStats.MaxReserveAmmo;
 	BaseWeaponState.CurrentFireMode = CurrentWeaponStats.FireModeData.DefaultFireMode;
@@ -1127,13 +1127,7 @@ void ULoadoutManager::FireWeapon()
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetOwner(), MuzzleSmoke, IWS_FP.WeaponMesh->GetSocketLocation(FName("Muzzle")), IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), FVector::ZeroVector, true, true, ENCPoolMethod::None, true);
 	}
 	CurrentWeapon.PlayMuzzleFlash();
-	/**
-	if (UNiagaraSystem* MuzzleFlashFX = StaticWeaponData->WeaponVFXData.MuzzleFlashFX.Get())
-	{
-		UNiagaraComponent* MuzzleFlash = UNiagaraFunctionLibrary::SpawnSystemAttached(MuzzleFlashFX, IWS_FP.WeaponMesh.Get(), FName("Muzzle"), FVector::ZeroVector, IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), EAttachLocation::KeepRelativeOffset, false, true, ENCPoolMethod::None, true);
-		MuzzleFlash->SetNiagaraVariableBool("User.Trigger", true);
-	}
-	**/
+
 	if (UAnimSequence* WeaponFireAnim = StaticWeaponData->InfantryWeaponAnimData.WeaponAnimData.WeaponFire.Get())
 	{
 		IWS_FP.WeaponMesh->PlayAnimation(WeaponFireAnim, false);

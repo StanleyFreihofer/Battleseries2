@@ -64,7 +64,7 @@ struct FWeaponState
 	TArray<TWeakObjectPtr<AProjectile_Base>> InFlightProjectiles;
 	
 	UPROPERTY(VisibleAnywhere)
-	TArray<TWeakObjectPtr<UNiagaraComponent>> MuzzleVFXPool;
+	TArray<TWeakObjectPtr<UNiagaraComponent>> MuzzleFlashVFXPool;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//more than 1 muzzle (think of M142, any multi-barrel weapon)
 	TArray<int32> CurrentMuzzleIndexes;
 	
@@ -128,7 +128,7 @@ struct FWeaponState
 	void StopWeaponFire(const UObject* WorldContextObject)
 	{
 		//outside of this any related exterior state and things like audio would have to be stopped as well
-		WorldContextObject->GetWorld()->GetTimerManager().SetTimerForNextTick([Pool = MuzzleVFXPool]()
+		WorldContextObject->GetWorld()->GetTimerManager().SetTimerForNextTick([Pool = MuzzleFlashVFXPool]()
 		{
 			for (const TWeakObjectPtr<UNiagaraComponent>& VFX : Pool)
 			{
@@ -171,14 +171,14 @@ struct FWeaponState
 		}
 	}
 	
-	void UpdateMuzzleVFX(UObject* Owner, EFireMethod FireMethod, const TArray<FName>& MuzzleSockets, TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh, float RateOfFire, const FWeaponVFXData& VFX);
+	void UpdateMuzzleVFX(UObject* Owner, EFireMethod FireMethod, const TArray<FName>& MuzzleSockets, TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh, float RateOfFire, TSoftObjectPtr<UNiagaraSystem> VFX);
 	
 	void PlayMuzzleFlash()
 	{
 		for (int32 MuzzleIndex : CurrentMuzzleIndexes)
 		{
-			if (!MuzzleVFXPool.IsValidIndex(MuzzleIndex)) { continue; }
-			if (UNiagaraComponent* VFX = MuzzleVFXPool[MuzzleIndex].Get())
+			if (!MuzzleFlashVFXPool.IsValidIndex(MuzzleIndex)) { continue; }
+			if (UNiagaraComponent* VFX = MuzzleFlashVFXPool[MuzzleIndex].Get())
 			{
 				VFX->Activate(true);
 			}
