@@ -139,8 +139,11 @@ public:
 		return Cast<T>(CreateAndAttach2DSCCOfClass(T::StaticClass(), Owner, AttachTarget, SocketName, TextureRenderTarget, CaptureSource, bCaptureEveryFrame, OpticID));
 	}
 
-	UFUNCTION(BlueprintCallable, Category = "Battleseries | Weapon Functions")
+	UFUNCTION(BlueprintCallable, Category = "Battleseries")
 	static UAudioComponent* CreateAudioComp(const UObject* WorldContextObject, AActor* Owner, USceneComponent* AttachTarget, TSoftObjectPtr<UMetaSoundSource> MetaSound);
+	
+	UFUNCTION(Category = "Battleseries")
+	static TWeakObjectPtr<UNiagaraComponent> CreateAndAttachNiagaraComp(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, bool AutoActivate, const FString& NiagaraVariableName, float NiagaraValue, UNiagaraSystem* NiagaraSystem);
 
 #pragma endregion
 

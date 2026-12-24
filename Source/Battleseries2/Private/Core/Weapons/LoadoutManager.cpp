@@ -303,6 +303,7 @@ void ULoadoutManager::Init_WeaponState(int32 WeaponIndex)
 	
 	Loadout.WeaponSystem.InfantryWeaponState.wasEquipped[WeaponIndex] = false;			//will play initial equip on 1st equip
 	FWeaponState& BaseWeaponState = GetBaseWeaponState(WeaponIndex);
+	BaseWeaponState.UpdateMuzzleVFX(GetOwner(), EFireMethod::Default, {FName("Muzzle")}, Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponMesh, StaticWeaponDataCache[WeaponIndex]->WeaponFirePerformanceData.RateOfFire, StaticWeaponDataCache[WeaponIndex]->WeaponVFXData);
 	BaseWeaponState.CurrentAmmoinMag = GetMaxMagSize(WeaponIndex);
 	BaseWeaponState.CurrentReserveAmmo = CurrentWeaponStats.MaxReserveAmmo;
 	BaseWeaponState.CurrentFireMode = CurrentWeaponStats.FireModeData.DefaultFireMode;
@@ -895,6 +896,8 @@ FTimerDelegate ULoadoutManager::MakeLockOnTimerDelegate(int32 WeaponIndex, bool 
 
 #pragma region WeaponFire
 
+#pragma region StartFire
+
 void ULoadoutManager::HandleStartFire()
 {
 	if (!isInitialized) { return; }		//loadout assets still loading (see Init_Loadout)
@@ -908,7 +911,6 @@ void ULoadoutManager::HandleStartFire()
 		{
 			CombatState.isAttemptingToFire = true;
 			Loadout.WeaponSystem.BaseWeaponSystemState.DryFireCurrentWeapon();
-			//DryFire();
 		}
 		return;
 	}
@@ -919,22 +921,26 @@ void ULoadoutManager::HandleStartFire()
 			StartSingleFire();
 			break;
 		case EFireMode::Burst:
-  			if (CombatState.isAttemptingToFire)		{ return; }
-  			CombatState.isAttemptingToFire = true;
-  			if (GetWorld()->GetTimerManager().IsTimerActive(CurrentWeapon.TimerHandle_AutoFire))
-  			{
-  				return; // either autofiring OR still on cooldown from the last shot
-  			}
-  		
-  			StartFire();
-  			StartAutoFire();
+			{
+				if (CombatState.isAttemptingToFire)		{ return; }
+				CombatState.isAttemptingToFire = true;
+				if (GetWorld()->GetTimerManager().IsTimerActive(CurrentWeapon.TimerHandle_AutoFire))
+				{
+					return; // either autofiring OR still on cooldown from the last shot
+				}
+  			
+				StartFire();
+				const float FireRate = UBS2FunctionLibrary::GetFireRate(GetCurrentWeaponStaticData()->WeaponFirePerformanceData.RateOfFire);
+				CurrentWeapon.StartAutoFire(this, &ULoadoutManager::FireWeapon, FireRate);
+			}
 			break;
 		case EFireMode::Auto:
   			if (!GetWorld()->GetTimerManager().IsTimerActive(CurrentWeapon.TimerHandle_AutoFire))
   			{
   				CombatState.isAttemptingToFire = true;
   				StartFire();
-				StartAutoFire();
+  				const float FireRate = UBS2FunctionLibrary::GetFireRate(GetCurrentWeaponStaticData()->WeaponFirePerformanceData.RateOfFire);
+  				CurrentWeapon.StartAutoFire(this, &ULoadoutManager::FireWeapon, FireRate);
   			}
 			break;
 	}
@@ -976,32 +982,14 @@ void ULoadoutManager::StartSingleFire()
 	}
 }
 
-void ULoadoutManager::StartAutoFire()
-{
-	FWeaponState& CurrentWeapon = *GetCurrentWeaponBaseState();
-
-	if (CurrentWeapon.canFire)	//if here so if the first fire changed this state
-	{
-		float FireRate = UBS2FunctionLibrary::GetFireRate(GetCurrentWeaponStaticData()->WeaponFirePerformanceData.RateOfFire);
-
-		// Create a Weak Lambda
-		FTimerDelegate FireDelegate;
-		FireDelegate.BindWeakLambda(this, [this]()
-		{
-			// This code ONLY runs if 'this' is still a valid, non-null pointer
-			this->FireWeapon();
-		});
-
-		GetWorld()->GetTimerManager().SetTimer(CurrentWeapon.TimerHandle_AutoFire, FireDelegate, FireRate, true);
-	}
-}
+#pragma endregion
 
 void ULoadoutManager::ShootSimProjectile()
 {
 	FVector MuzzleLocation = UBS2FunctionLibrary::GetMuzzleTransform(FName("Muzzle"), GetCurrentInfantryWeaponState_FP().WeaponMesh).GetLocation();
 	
 	const FInfantryWeaponData& StaticWeaponData = *GetCurrentWeaponStaticData();
-	FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
+	//FWeaponState& WeaponState = *GetCurrentWeaponBaseState();
 	FBaseWeaponSystem_Runtime& WeaponSystem = Loadout.WeaponSystem.BaseWeaponSystemState;
 	
 	//const FMunitionDamageData& MunitionDamageData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetProjectileDataRow(StaticWeaponData.WeaponFirePerformanceData.MunitionID)->MunitionDamageData;
@@ -1138,11 +1126,14 @@ void ULoadoutManager::FireWeapon()
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetOwner(), MuzzleSmoke, IWS_FP.WeaponMesh->GetSocketLocation(FName("Muzzle")), IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), FVector::ZeroVector, true, true, ENCPoolMethod::None, true);
 	}
+	CurrentWeapon.PlayMuzzleFlash();
+	/**
 	if (UNiagaraSystem* MuzzleFlashFX = StaticWeaponData->WeaponVFXData.MuzzleFlashFX.Get())
 	{
 		UNiagaraComponent* MuzzleFlash = UNiagaraFunctionLibrary::SpawnSystemAttached(MuzzleFlashFX, IWS_FP.WeaponMesh.Get(), FName("Muzzle"), FVector::ZeroVector, IWS_FP.WeaponMesh->GetSocketRotation(FName("Muzzle")), EAttachLocation::KeepRelativeOffset, false, true, ENCPoolMethod::None, true);
 		MuzzleFlash->SetNiagaraVariableBool("User.Trigger", true);
 	}
+	**/
 	if (UAnimSequence* WeaponFireAnim = StaticWeaponData->InfantryWeaponAnimData.WeaponAnimData.WeaponFire.Get())
 	{
 		IWS_FP.WeaponMesh->PlayAnimation(WeaponFireAnim, false);
@@ -1152,18 +1143,13 @@ void ULoadoutManager::FireWeapon()
 	//weapon fire audio
 	//spawn casing
 	
-	if (CurrentWeapon.CurrentFireMode == EFireMode::Burst)
+	if (CurrentWeapon.UpdateBurst(StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.BurstSize))
 	{
-		//HandleBurstFire
-		CurrentWeapon.CurrentBurstCount++;
-		if (CurrentWeapon.HitBurstLimit(StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.BurstSize))
+		CeaseFire();
+		const float& TriggerDelay = StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.TriggerDelay;
+		if (TriggerDelay > 0.f)
 		{
-			CeaseFire();
-			const float& TriggerDelay = StaticWeaponData->WeaponFunctionalityData.BaseWeaponFunctionality.WeaponFireModeData.TriggerDelay;
-			if (TriggerDelay > 0.f)
-			{
-				GetWorld()->GetTimerManager().SetTimer(CurrentWeapon.TimerHandle_AutoFire, TriggerDelay, false);
-			}
+			GetWorld()->GetTimerManager().SetTimer(CurrentWeapon.TimerHandle_AutoFire, TriggerDelay, false);
 		}
 	}
 	
@@ -1232,13 +1218,6 @@ void ULoadoutManager::ReloadWeapon()
 	
 	bool bEmptyMag = CurrentWeapon.CurrentAmmoinMag <= 0;
 
-	/**
-	if (!StaticWeaponData->InfantryWeaponAmmoData.ProjectileBoneToHide.IsNone())
-	{
-		InfantryWeaponState_FP.WeaponMesh->UnHideBoneByName(StaticWeaponData->InfantryWeaponAmmoData.ProjectileBoneToHide);
-	}
-	**/
-
 	TWeakObjectPtr<ACharacter_Base> Character = GetOwnerCharacter();
 	USkeletalMeshComponent* FPArms = Character->FPArms;
 	TWeakObjectPtr<UAnimInstance> FPArmsAnimInstance = FPArms->GetAnimInstance();
@@ -1257,14 +1236,6 @@ void ULoadoutManager::ReloadWeapon()
 	{
 		UBS2FunctionLibrary::PlayAnimSequenceAtDesiredDuration(InfantryWeaponState_FP.WeaponMesh.Get(), WeaponReloadAnim.Get(), ReloadSpeed, false);
 	}
-	
-	/**
-	if (StaticWeaponData->WeaponFunctionalityData.canADSReload && CombatState.isAiming)
-	{
-		OnReloadFinished(nullptr, false, WeaponIndex);
-		return;
-	}
-	**/
 	
 	//FPArmsAnimInstance->Montage_Play(FPReloadMontage.Get(), 1.0f);
 	UBS2FunctionLibrary::PlayAnimMontageAtDesiredDuration(FPArmsAnimInstance.Get(), FPReloadMontage.Get(), ReloadSpeed);
@@ -1401,7 +1372,7 @@ void ULoadoutManager::HandleSwitchItem(ELoadoutSlot NewLoadoutSlot)
 void ULoadoutManager::TransitionFromItem(int32 PreviousItemIndex, ECharacterItemType LoadoutCategory)
 {
 	//basically unequip for everything non-anim related
-	TWeakObjectPtr<ACharacter_Base> Character = Cast<ACharacter_Base>(GetOwner());
+	TWeakObjectPtr<ACharacter_Base> Character = GetOwnerCharacter();
 	Character->FPArms->SetVisibility(false);
 	switch (LoadoutCategory)
 	{
@@ -1635,7 +1606,6 @@ void ULoadoutManager::ToggleFireMode()
 	
 	if (bSwitched)
 	{
-		//UGameplayStatics::PlaySound2D(GetOwner(), GetCurrentWeaponStaticData()->InfantryWeaponAudioData.SelectFireModeSFX.LoadSynchronous());
 		Loadout.WeaponSystem.BaseWeaponSystemState.WAC_SelectFire();	
 		if (GetOwnerCharacter()->IsLocalHuman())
 		{
@@ -2138,8 +2108,10 @@ FResolvedSlot ULoadoutManager::ResolveSlot(ELoadoutSlot LoadoutSlot)
 	//single source of truth for "what does this slot actually hold and where does it live"
 	switch (LoadoutSlot)
 	{
-		case ELoadoutSlot::PrimaryWeapon:			return FResolvedSlot(ECharacterItemType::Weapon, 0);		//return MakeResolvedSlot(ECharacterItemType::Weapon, 0);
-		case ELoadoutSlot::SecondaryWeapon:			return FResolvedSlot(ECharacterItemType::Weapon, 1);						//MakeResolvedSlot(ECharacterItemType::Weapon, 1);
+		case ELoadoutSlot::PrimaryWeapon:			
+			return FResolvedSlot(ECharacterItemType::Weapon, 0);	
+		case ELoadoutSlot::SecondaryWeapon:			
+			return FResolvedSlot(ECharacterItemType::Weapon, 1);						
 		case ELoadoutSlot::Gadget1:
 		case ELoadoutSlot::Gadget2:
 		case ELoadoutSlot::Gadget3:

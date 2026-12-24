@@ -863,32 +863,9 @@ void UVehicleLoadoutManager::SetupMuzzleSockets(TWeakObjectPtr<USkeletalMeshComp
 	
 	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
 	VehicleWeaponState.MuzzleSockets = GetMuzzleSocketsInOrder(Mesh, SeatIndex, WeaponIndex, VehicleWeaponState.VehicleWeaponInstanceData->MuzzleType);
-
-	for (const FName& SocketName : VehicleWeaponState.MuzzleSockets)
-	{
-		//map with socket name?
-		TWeakObjectPtr<UNiagaraComponent> NewVFX = NewObject<UNiagaraComponent>(GetOwner());
-		NewVFX->SetupAttachment(Mesh.Get(), SocketName);
-		NewVFX->SetAutoActivate(false);
-		NewVFX->SetAsset(StaticWeaponData.WeaponFX.MuzzleFlashFX.LoadSynchronous());
-		NewVFX->SetNiagaraVariableFloat(TEXT("User.RateOfFire"), UBS2FunctionLibrary::GetFireRate(StaticWeaponData.WeaponFirePerformance.RateOfFire));
-		NewVFX->RegisterComponent();
-		BaseWeaponSystem.Weapons[WeaponIndex].MuzzleVFXPool.Add(NewVFX);
-	}
-
-	switch (VehicleWeaponState.VehicleWeaponInstanceData->FireMethod)
-	{
-		case EFireMethod::Default:
-		case EFireMethod::Sequential:
-			Weapon.CurrentMuzzleIndexes.SetNum(1);
-			Weapon.CurrentMuzzleIndexes[0] = 0;
-			break;
-		case EFireMethod::Dual:
-			Weapon.CurrentMuzzleIndexes.SetNum(2);
-			Weapon.CurrentMuzzleIndexes[0] = 0;
-			Weapon.CurrentMuzzleIndexes[1] = 1;
-			break;
-	}
+	
+	StaticWeaponData.WeaponFX.MuzzleFlashFX.LoadSynchronous();
+	Weapon.UpdateMuzzleVFX(GetOwner(), VehicleWeaponState.VehicleWeaponInstanceData->FireMethod, VehicleWeaponState.MuzzleSockets, Mesh, StaticWeaponData.WeaponFirePerformance.RateOfFire, StaticWeaponData.WeaponFX);
 }
 
 TArray<FName> UVehicleLoadoutManager::GetMuzzleSocketsInOrder(TWeakObjectPtr<USkeletalMeshComponent> Mesh, int32 SeatIndex, int32 WeaponIndex, EMuzzleType MuzzleType)
@@ -1011,6 +988,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::FireVehicleWeapon(int32
 	}
 
 	ApplyWeaponRecoilJostle(SeatIndex, CWI);
+	CurrentWeapon.PlayMuzzleFlash();
 
 	//update sequential muzzle
 	if (!VehicleWeaponState.VehicleWeaponInstanceData->bAreProjectilesMounted && VehicleWeaponState.VehicleWeaponInstanceData->FireMethod == EFireMethod::Sequential)
@@ -1020,7 +998,6 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::FireVehicleWeapon(int32
 		ActiveIndex = (ActiveIndex + 1) % TotalMuzzles;
 	}
 	
-	CurrentWeapon.PlayMuzzleFlash();
 	HandleAmmoDepletion(SeatIndex, CWI);
 
 	return FiredProjectile;

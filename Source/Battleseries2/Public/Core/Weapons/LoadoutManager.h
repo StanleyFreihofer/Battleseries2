@@ -275,8 +275,6 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		UFUNCTION(BlueprintCallable)
 		void StartSingleFire();
 		UFUNCTION(BlueprintCallable)
-		void StartAutoFire();
-		UFUNCTION(BlueprintCallable)
 		void ShootSimProjectile();
 		UFUNCTION(BlueprintCallable)
 		void HandleShootProjectileActor();

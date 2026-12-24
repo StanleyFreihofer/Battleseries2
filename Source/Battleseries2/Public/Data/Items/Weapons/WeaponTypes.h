@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "NiagaraComponent.h"
 #include "Components/AudioComponent.h"
-#include "Kismet/GameplayStatics.h"
 #include "Data/Items/Weapons/WeaponEnums.h"
 #include "Data/Items/Weapons/Data_Weapon.h"
 #include "WeaponTypes.generated.h"
@@ -17,16 +16,16 @@ struct FLockOnState
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	ELockOnState CurrentLockStatus = ELockOnState::NotLockingOn;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TWeakObjectPtr<USceneComponent> AcquiredTargetComp = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)		//for laser-guided targets (JDAM's)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)		//for laser-guided targets (JDAM's)
 	FVector DesignatedPoint = FVector::ZeroVector;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FTimerHandle LockOnTimer = FTimerHandle();
 };
 
@@ -149,6 +148,14 @@ struct FWeaponState
 		CurrentBurstCount = 0;
 	}
 	
+	bool UpdateBurst(const float& BurstSize)
+	{
+		//called on fire, increments burst by exactly 1
+		if (CurrentFireMode != EFireMode::Burst)	{ return false; }	//returns didn't hit burst limit by default
+		CurrentBurstCount++;
+		return HitBurstLimit(BurstSize);
+	}
+	
 	void HandleBurstFire(const UObject* WorldContextObject, const float& TriggerDelay, const float& BurstSize)
 	{
 		//should be called on fire
@@ -163,6 +170,8 @@ struct FWeaponState
 			WorldContextObject->GetWorld()->GetTimerManager().SetTimer(TimerHandle_AutoFire, TriggerDelay, false);
 		}
 	}
+	
+	void UpdateMuzzleVFX(UObject* Owner, EFireMethod FireMethod, const TArray<FName>& MuzzleSockets, TWeakObjectPtr<USkeletalMeshComponent> WeaponMesh, float RateOfFire, const FWeaponVFXData& VFX);
 	
 	void PlayMuzzleFlash()
 	{
@@ -189,6 +198,18 @@ struct FWeaponState
 		CalculateReload(MagSize, CurrentAmmoinMag, CurrentReserveAmmo);
 		isReloading = false;
         HandleCanWeaponFire();
+	}
+	
+	template<typename UserClass>
+	void StartAutoFire(UserClass* TargetObject, void (UserClass::*FunctionToCall)(), float FireRate)
+	{
+		if (canFire)
+		{
+			FTimerDelegate FireDelegate;
+			// Binds ANY UObject instance and ANY void() member function on that class
+			FireDelegate.BindUObject(TargetObject, FunctionToCall);
+			TargetObject->GetWorld()->GetTimerManager().SetTimer(TimerHandle_AutoFire, FireDelegate, FireRate, true);
+		}
 	}
 };
 
@@ -358,11 +379,7 @@ struct FBaseWeaponSystem_Runtime
 	
 	void StopCurrentWeaponFire(UObject* WorldContextObject)
 	{
-		if (GetCurrentWeapon().isFiring)
-		{
-			WAC_StopFire();
-		}
-		GetCurrentWeapon().StopWeaponFire(WorldContextObject);
+		StopWeaponFire(CurrentWeaponIndex, WorldContextObject);
 	}
 };
 

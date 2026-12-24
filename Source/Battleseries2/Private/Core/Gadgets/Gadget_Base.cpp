@@ -103,9 +103,6 @@ void AGadget_Base::Init_TriggerVolume()
 		}
 	}
 	
-	GadgetState.TriggerVolume->SetupAttachment(GadgetMeshComponent);
-	GadgetState.TriggerVolume->RegisterComponent();
-	
 	GadgetState.TriggerVolume->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	GadgetState.TriggerVolume->SetCollisionResponseToAllChannels(ECR_Ignore);
 	GadgetState.TriggerVolume->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
@@ -113,6 +110,9 @@ void AGadget_Base::Init_TriggerVolume()
 
 	GadgetState.TriggerVolume->OnComponentBeginOverlap.AddDynamic(this, &AGadget_Base::OnTriggerBeginOverlap);
 	GadgetState.TriggerVolume->OnComponentEndOverlap.AddDynamic(this, &AGadget_Base::OnTriggerEndOverlap);
+	
+	GadgetState.TriggerVolume->SetupAttachment(GadgetMeshComponent);
+	GadgetState.TriggerVolume->RegisterComponent();
 }
 
 #pragma endregion

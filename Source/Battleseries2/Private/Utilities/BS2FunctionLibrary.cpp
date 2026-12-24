@@ -231,6 +231,17 @@ UAudioComponent* UBS2FunctionLibrary::CreateAudioComp(const UObject* WorldContex
 	return NewAudioComp;
 }
 
+TWeakObjectPtr<UNiagaraComponent> UBS2FunctionLibrary::CreateAndAttachNiagaraComp(UObject* Owner, USceneComponent* AttachTarget, FName SocketName, bool AutoActivate, const FString& NiagaraVariableName, float NiagaraValue, UNiagaraSystem* NiagaraSystem)
+{
+	TWeakObjectPtr<UNiagaraComponent> NewVFX = NewObject<UNiagaraComponent>(Owner);
+	NewVFX->SetupAttachment(AttachTarget, SocketName);
+	NewVFX->SetAutoActivate(AutoActivate);
+	NewVFX->SetAsset(NiagaraSystem);
+	NewVFX->SetNiagaraVariableFloat(NiagaraVariableName, NiagaraValue);
+	NewVFX->RegisterComponent();
+	return NewVFX;
+}
+
 #pragma endregion
 
 #pragma region Aiming
@@ -454,7 +465,7 @@ void UBS2FunctionLibrary::PromoteLockOnStatus(UObject* WorldContextObject, FWeap
 			StartLockingOn(WorldContextObject, OnLockAcquired, HomingData.AcquireTime, LockOnHit.GetActor(), WeaponState.LockOnState, UpdateHUD, HomingData.IndicatorReticle);
 			if (WAC)
 			{
-				HandleStartWAC(WAC, WeaponState);
+				HandleStartWAC(WAC, WeaponState);					//<--would need weapon system state struct to use new struct functions
 				WAC->SetTriggerParameter(FName("Event_LockingOn"));
 			}
 			break;
