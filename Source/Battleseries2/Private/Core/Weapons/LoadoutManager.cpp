@@ -482,7 +482,7 @@ void ULoadoutManager::ApplyAttachments(const FPlayerLoadoutConfig_Weapon& Attach
 void ULoadoutManager::UpdateWeaponMesh(FName WeaponID, TWeakObjectPtr<USkeletalMeshComponent>& WeaponMeshComp)
 {
 	const FInfantryWeaponData& WeaponData = *UBS2FunctionLibrary::GetDataSubsystem(this)->GetInfantryWeaponDataRow(WeaponID);
-	TWeakObjectPtr<USkeletalMesh> WeaponMesh = WeaponData.WeaponClassificationData.WeaponMesh.LoadSynchronous();
+	TWeakObjectPtr<USkeletalMesh> WeaponMesh = WeaponData.WeaponClassificationData.WeaponMesh.Get();
 	WeaponMeshComp->SetSkeletalMesh(WeaponMesh.Get());
 }
 
@@ -490,7 +490,7 @@ void ULoadoutManager::UpdateGadgetMesh(FName GadgetID, TWeakObjectPtr<USkeletalM
 {
 	//held gadget mesh
 	const FGadgetData& GadgetData = *UBS2FunctionLibrary::GetDataSubsystem(this)->GetGadgetDataRow(GadgetID);
-	TWeakObjectPtr<USkeletalMesh> GadgetMesh = GadgetData.HeldGadgetMesh.LoadSynchronous();
+	TWeakObjectPtr<USkeletalMesh> GadgetMesh = GadgetData.HeldGadgetMesh.Get();
 	GadgetMeshComp->SetSkeletalMesh(GadgetMesh.Get());
 }
 
@@ -503,10 +503,12 @@ void ULoadoutManager::UpdateWeaponData(int32 WeaponIndex, FName WeaponID, FInfan
 	Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex] = WeaponState;
 }
 
-void ULoadoutManager::UpdateScopeCamera(EAttachmentSlot ScopeSlot)
+void ULoadoutManager::UpdateScopeCamera(EAttachmentSlot ScopeSlot, bool TurnOn)
 {
 	//called on equip weapon
+	TObjectPtr<USceneCaptureComponent2D> ScopeCam = Loadout.WeaponSystem.ScopeCamera;
 	USceneComponent* AttachComponent = nullptr;
+	
 	switch (ScopeSlot)
 	{
 		case EAttachmentSlot::ScopeAccessory:
@@ -517,21 +519,36 @@ void ULoadoutManager::UpdateScopeCamera(EAttachmentSlot ScopeSlot)
 			AttachComponent = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponMesh.Get();
 	}
 	Loadout.WeaponSystem.ScopeCamera->AttachToComponent(AttachComponent, FAttachmentTransformRules(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, true), FName("PIP"));
-
-	if (Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates.Find(ScopeSlot))
+	
+	if (TurnOn)
 	{
 		FWeaponAttachmentState& WeaponAttachmentState = *Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates.Find(ScopeSlot);
-		if (!WeaponAttachmentState.SpawnedAttachment.IsValid() || !WeaponAttachmentState.SpawnedAttachment->GetStaticMesh())	{ return; }
-		if (WeaponAttachmentState.BaseAttachmentState.AttachmentID == NAME_None)	{return;}
-		int32 PIPMatIndex = UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(WeaponAttachmentState.BaseAttachmentState.AttachmentID)->WeaponSightData.PIPMaterialIndex;
+		if (!WeaponAttachmentState.SpawnedAttachment.IsValid() || !WeaponAttachmentState.SpawnedAttachment->GetStaticMesh() || WeaponAttachmentState.BaseAttachmentState.AttachmentID == NAME_None)	{ return; }
+		const int32& PIPMatIndex = UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(WeaponAttachmentState.BaseAttachmentState.AttachmentID)->WeaponSightData.PIPMaterialIndex;
 		if (PIPMatIndex < 0) { return; }
-		if (!WeaponAttachmentState.SpawnedAttachment.IsValid())	{ return;}
-		UMaterialInstanceDynamic* MID = WeaponAttachmentState.SpawnedAttachment->CreateDynamicMaterialInstance(PIPMatIndex, WeaponAttachmentState.SpawnedAttachment->GetMaterial(PIPMatIndex));
-		if (!MID) { return; }
-		WeaponAttachmentState.SpawnedAttachment->SetMaterial(PIPMatIndex, MID);
-		check (Loadout.WeaponSystem.ScopeCamera.Get());
-		MID->SetTextureParameterValue(FName("RenderTarget"), Loadout.WeaponSystem.ScopeCamera->TextureTarget);
+		UStaticMeshComponent* AttachmentMeshComp = WeaponAttachmentState.SpawnedAttachment.Get();
+		// Reuse existing MID if one is already assigned, otherwise create it
+		UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(AttachmentMeshComp->GetMaterial(PIPMatIndex));
+		if (!MID)
+		{
+			MID = AttachmentMeshComp->CreateDynamicMaterialInstance(PIPMatIndex);
+		}
+		if (MID && ScopeCam->TextureTarget)
+		{
+			MID->SetTextureParameterValue(FName("RenderTarget"), ScopeCam->TextureTarget);
+		}
 	}
+	else if (GetCurrentAttachmentInSlot(EAttachmentSlot::ScopeAccessory).SpawnedAttachment.IsValid())
+	{
+		FWeaponAttachmentState& WeaponAttachmentState = *Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[GetCurrentWeaponIndex()].WeaponAttachmentStates.Find(EAttachmentSlot::ScopeAccessory);
+		if (!WeaponAttachmentState.SpawnedAttachment.IsValid() || !WeaponAttachmentState.SpawnedAttachment->GetStaticMesh() || WeaponAttachmentState.BaseAttachmentState.AttachmentID == NAME_None)	{ return; }
+		const int32& PIPMatIndex = UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(WeaponAttachmentState.BaseAttachmentState.AttachmentID)->WeaponSightData.PIPMaterialIndex;
+		if (PIPMatIndex < 0) { return; }
+		WeaponAttachmentState.SpawnedAttachment.Get()->SetMaterial(PIPMatIndex, UBS2FunctionLibrary::GetDataSubsystem(this)->GetWeaponAttachmentDataRow(WeaponAttachmentState.BaseAttachmentState.AttachmentID)->AttachmentClassification.AttachmentMesh->GetMaterial(PIPMatIndex));
+	}
+	ScopeCam->SetVisibility(TurnOn);
+	ScopeCam->bCaptureEveryFrame = TurnOn;
+	ScopeCam->bCaptureOnMovement = TurnOn;
 }
 
 void ULoadoutManager::UpdateAttachment(FWeaponAttachmentState& RuntimeSlotState, FName AttachmentID, FName WeaponID, EAttachmentSlot AttachmentSlot, bool isFP)
@@ -542,7 +559,7 @@ void ULoadoutManager::UpdateAttachment(FWeaponAttachmentState& RuntimeSlotState,
 	if (!AttachmentData.AttachmentClassification.AttachmentMesh.IsNull())
 	{
 		//update attachment mesh
-		TWeakObjectPtr<UStaticMesh> AttachmentMesh = AttachmentData.AttachmentClassification.AttachmentMesh.LoadSynchronous();
+		TWeakObjectPtr<UStaticMesh> AttachmentMesh = AttachmentData.AttachmentClassification.AttachmentMesh.Get();
 		//const FVector& AttachmentOffset = GetAttachmentDefaultOffset(WeaponID, AttachmentSlot, AttachmentID);
 		RuntimeSlotState.SpawnedAttachment->SetStaticMesh(AttachmentMesh.Get());
 		//RuntimeSlotState.SpawnedAttachment->SetRelativeLocation(AttachmentOffset);
@@ -1528,7 +1545,7 @@ void ULoadoutManager::EquipWeapon(int32 WeaponIndex, bool InitialEquip)
 	IAnims::Execute_OnEquipWeapon_FP(FPArmsAnimInstance.Get(), AnimData.FPWeaponAnimData);
 	
 	const bool& bMagnifierUp = Loadout.WeaponSystem.InfantryWeaponState.WeaponState_FP[WeaponIndex].WeaponScopeState.bScopeAccessoryEngaged;		/* engaged && accessory is Flip */;
-	UpdateScopeCamera(bMagnifierUp ? EAttachmentSlot::ScopeAccessory : EAttachmentSlot::Scope);
+	UpdateScopeCamera(bMagnifierUp ? EAttachmentSlot::ScopeAccessory : EAttachmentSlot::Scope, bMagnifierUp);
 	
 	FWeaponState& CurrentWeapon = GetBaseWeaponState(GetCurrentWeaponIndex());
 	CurrentWeapon.isEquipped = true;
@@ -1679,7 +1696,7 @@ void ULoadoutManager::FlipSight(bool bFlipUp)
 		if (CombatState.SightAlpha == (bFlipUp ? 1.f : 0.f))
 		{
 			GetWorld()->GetTimerManager().ClearTimer(CombatState.SightTimer);
-			UpdateScopeCamera(bFlipUp ? EAttachmentSlot::ScopeAccessory : EAttachmentSlot::Scope);
+			UpdateScopeCamera(bFlipUp ? EAttachmentSlot::ScopeAccessory : EAttachmentSlot::Scope, bFlipUp);
 		}
 	}, 0.01f, true);
 }
@@ -1694,14 +1711,6 @@ void ULoadoutManager::UpdateScope(int32 NewOpticIndex)
 	FName OpticID = SightData.OpticIDs[NewOpticIndex];
 	const FOpticData& OpticData = *UBS2FunctionLibrary::GetDataSubsystem(this)->GetOpticDataRow(OpticID);
 	const float FinalMagnification = OpticData.ZoomMagnification * GetCurrentScopeAccessoryMagnification();
-	
-	//if this reads as true, it means the scope does not have a pip and therefore the player cam fov needs to be adjusted instead
-	//example: magnifier on red dot sight
-	//if (SightData.PIPMaterialIndex < 0)		
-	//{
-		//GetOwnerCharacter()->UpdateFOV(FinalMagnification);
-	//	return;
-	//}
 
 	//post process settings for scope camera, if any. If no post process settings are defined, set capture source to HDR scene color to avoid weirdness with the render target.
 	if (OpticData.OpticPPSettings.WeightedBlendables.Array.Num() > 0)
@@ -2068,7 +2077,7 @@ void ULoadoutManager::OnDeployedVehicleGadgetReady()
 
 int32 ULoadoutManager::GetNumWeapons()
 {
-	return Loadout.WeaponSystem.BaseWeaponSystemState.Weapons.Num();
+	return Loadout.WeaponSystem.BaseWeaponSystemState.GetNumWeapons();
 }
 
 int32 ULoadoutManager::GetNumGadgets()

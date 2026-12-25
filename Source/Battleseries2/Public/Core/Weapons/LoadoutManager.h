@@ -237,7 +237,7 @@ class BATTLESERIES2_API ULoadoutManager : public UActorComponent
 		UFUNCTION(BlueprintCallable)
 		void UpdateWeaponData(int32 WeaponIndex, FName WeaponID, FInfantryWeaponState WeaponState);
 		UFUNCTION(BlueprintCallable)
-		void UpdateScopeCamera(EAttachmentSlot ScopeSlot);
+		void UpdateScopeCamera(EAttachmentSlot ScopeSlot, bool TurnOn);
 		UFUNCTION()
 		void UpdateAttachment(FWeaponAttachmentState& RuntimeSlotState, FName AttachmentID, FName WeaponID, EAttachmentSlot AttachmentSlot, bool isFP);
 		UFUNCTION(BlueprintCallable)

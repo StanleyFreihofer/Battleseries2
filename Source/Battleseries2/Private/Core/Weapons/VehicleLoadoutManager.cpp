@@ -1075,13 +1075,17 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleShootProjectileAc
 void UVehicleLoadoutManager::HandleAmmoDepletion(int32 SeatIndex, int32 WeaponIndex)
 {
 	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
-	FWeaponState& CurrentWeapon = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon();
+	FSeatWeaponSystem_Runtime& SeatWeaponLoadout = *VehicleWeaponSystem.Find(SeatIndex);
+	FBaseWeaponSystem_Runtime& BaseWeaponLoadout = SeatWeaponLoadout.BaseWeaponSystem;
+	FWeaponState& CurrentWeapon = BaseWeaponLoadout.Weapons[WeaponIndex];
 	const FVehicleWeaponInstanceData* VWID = GetVWID(SeatIndex, WeaponIndex, CurrentWeapon.WeaponID);
+	const bool& UpdateHUD = GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].UpdateHUD;
 
 	switch (StaticWeaponData.AmmoData.AmmoDepletionMethod)
 	{
 		case EAmmoDepletionMethod::Default:
 		{
+			//DepleteAmmo_Default
 			switch (VWID->FireMethod)
 			{
 				case EFireMethod::Default:
@@ -1093,7 +1097,7 @@ void UVehicleLoadoutManager::HandleAmmoDepletion(int32 SeatIndex, int32 WeaponIn
 					break;
 			}
 
-			if (GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].UpdateHUD)
+			if (UpdateHUD)
 			{
 				UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CAMCount(CurrentWeapon.CurrentAmmoinMag);
 			}
@@ -1102,7 +1106,7 @@ void UVehicleLoadoutManager::HandleAmmoDepletion(int32 SeatIndex, int32 WeaponIn
 			{
 				StopFire(SeatIndex);
 				HandleStartAutoload(SeatIndex);
-				if (UAudioComponent* WAC = GetWACForWeapon(SeatIndex, WeaponIndex))	{ WAC->SetTriggerParameter(FName("Event_WeaponDown")); }
+				BaseWeaponLoadout.WAC_WeaponDown();
 				UpdateWeaponStatusUI(SeatIndex, CurrentWeapon.canFire);
 			}
 			break;

@@ -253,6 +253,11 @@ struct FBaseWeaponSystem_Runtime
 		return Weapons[CurrentWeaponIndex];
 	}
 	
+	int32 GetNumWeapons()
+	{
+		return Weapons.Num();
+	}
+	
 	void UpdateWeaponIndex()
 	{
 		CurrentWeaponIndex = (CurrentWeaponIndex + 1) % Weapons.Num();
@@ -307,6 +312,22 @@ struct FBaseWeaponSystem_Runtime
 		if (WeaponAudioComponent.IsValid())
 		{
 			WeaponAudioComponent->SetTriggerParameter(FName("Event_WeaponReady"));
+		}
+	}
+	
+	void WAC_WeaponDown()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent->SetTriggerParameter(FName("Event_WeaponDown"));
+		}
+	}
+	
+	void WAC_LockOn()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent.Get()->SetTriggerParameter(FName("Event_LockOn"));
 		}
 	}
 	
