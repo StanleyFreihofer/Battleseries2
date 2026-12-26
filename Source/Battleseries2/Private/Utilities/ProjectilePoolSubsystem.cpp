@@ -57,10 +57,8 @@ void UProjectilePoolSubsystem::SpawnPoolofMunition(FName MunitionID, int32 PoolS
 		AProjectile_Base* NewProjectile = GetWorld()->SpawnActor<AProjectile_Base>(AProjectile_Base::StaticClass());
 		UE_LOG(LogTemp, Warning, TEXT("[ProjectilePoolSubsystem::Initialize] Projectile ActorName: %s"), *NewProjectile->GetName());
 		NewProjectile->SetMunitionAndInit(MunitionID, false);
-		NewProjectile->SetActorHiddenInGame(true);
-		//Projectile->GetRootComponent()->SetActive(false);
+		NewProjectile->ShutdownMunition();
 		PoolEntry.PooledProjectiles.Add(NewProjectile);
-		//Projectile->RuntimeContext = nullptr; // Clear runtime context
 	}
 	ProjectileObjectPools.Add(MunitionID, PoolEntry);
 }
@@ -103,13 +101,8 @@ void UProjectilePoolSubsystem::ReturnMunitionToPool(TWeakObjectPtr<AProjectile_B
 		Projectile->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	}
 
-	Projectile->StuckHit = FHitResult();
-	Projectile->SetActorHiddenInGame(true);
-	Projectile->SetActorTickEnabled(false);
-	Projectile->ProjectileMovementComponent->SetComponentTickEnabled(false);
-	Projectile->ClearFirer();
-	Projectile->SetMunitionCollision(false);
-
+	Projectile->ShutdownMunition();
+	
 	FName& MunitionID = Projectile->MunitionState.BaseMunitionState.MunitionID;
 	ProjectileObjectPools.FindOrAdd(MunitionID).PooledProjectiles.Add(Projectile);
 
@@ -154,7 +147,10 @@ void UProjectilePoolSubsystem::UpdateSimulatedProjectiles(float DeltaSeconds)
 			{
 				Sim.MunitionMesh->SetActorLocation(NewLocation);
 			}
-			DrawDebugLine(GetWorld(), Sim.CurrentLocation, NewLocation, FColor::Red, true, 30.f, 0, 1.f);
+			if (Debug)
+			{
+				DrawDebugLine(GetWorld(), Sim.CurrentLocation, NewLocation, FColor::Red, true, 30.f, 0, 1.f);
+			}
 		}
 		else
 		{
@@ -163,9 +159,12 @@ void UProjectilePoolSubsystem::UpdateSimulatedProjectiles(float DeltaSeconds)
 	}
 }
 
-void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 index)
+void UProjectilePoolSubsystem::HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult& Hit, FVector NewLocation, int32 index)
 {
-	DrawDebugLine(GetWorld(), SimProjectile.CurrentLocation, NewLocation, FColor::Yellow, false, 30.f, 0, 1.f);
+	if (Debug)
+	{
+		DrawDebugLine(GetWorld(), SimProjectile.CurrentLocation, NewLocation, FColor::Yellow, false, 30.f, 0, 1.f);	
+	}
 	
 	if (Hit.GetActor() != nullptr)
 	{

@@ -41,6 +41,8 @@ public:
     int32 DefaultPoolSize = 100;
     UPROPERTY(EditAnywhere, BlueprintReadWrite)
     TArray<FSimMunition_Runtime> SimulatedProjectiles;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    bool Debug = false;
 
     //keeps each munition type's impact assets loaded for as long as this subsystem lives (one handle per SpawnPoolofMunition call)
     //access the assets through the data row's soft pointers (.Get()), not through these handles
@@ -68,7 +70,7 @@ public:
     UFUNCTION(BlueprintCallable)
     void UpdateSimulatedProjectiles(float DeltaSeconds);
     UFUNCTION(BlueprintCallable)
-    void HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult Hit, FVector NewLocation, int32 Index);
+    void HandleSimProjectileHit(FSimMunition_Runtime& SimProjectile, FHitResult& Hit, FVector NewLocation, int32 Index);
 
     //move to function library!!!!!!!!!!!!!!!!!!!!!!!!!
     UFUNCTION(BlueprintCallable)

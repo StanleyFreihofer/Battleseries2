@@ -682,7 +682,7 @@ void UVehicleLoadoutManager::UpdateSeatRangefinder(int32 SeatIndex, FTransform T
 	const FSeatState& CurrentSeatState = GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex];
 	const FSeatData& SeatData = GetOwnerVehicle()->GetVehicleData().Seats[SeatIndex];
 	FSeatWeaponSystem_Runtime* SystemPtr = VehicleWeaponSystem.Find(SeatIndex);
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, GetCWIForSeat(SeatIndex));
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, GetCWIForSeat(SeatIndex));
 	FVehicleWeaponState& CurrentWeapon = GetEquippedWeaponInSeat(SeatIndex);
 	FHitResult& HitResult = SystemPtr->BaseWeaponSystem.RaycastData.RangefinderData;
 
@@ -771,11 +771,11 @@ void UVehicleLoadoutManager::HandleHoming(int32 SeatIndex, FTransform TraceTrans
 {
 	//remember, this gets called on tick by the rangefinder
 	FSeatWeaponSystem_Runtime* SystemPtr = VehicleWeaponSystem.Find(SeatIndex);
-	int32& WeaponIndex = SystemPtr->BaseWeaponSystem.CurrentWeaponIndex;
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	FBaseWeaponSystem_Runtime& WeaponSystem = SystemPtr->BaseWeaponSystem;
+	int32& WeaponIndex = WeaponSystem.CurrentWeaponIndex;
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	const FWeaponHomingData& StaticHomingData = StaticWeaponData.WeaponFunctionality.HomingFunctionality;
-	FVehicleWeaponState& CurrentVehicleWeapon = GetEquippedWeaponInSeat(SeatIndex);
-	FHitResult& RangefinderHitResult = SystemPtr->BaseWeaponSystem.RaycastData.RangefinderData;
+	FHitResult& RangefinderHitResult = WeaponSystem.RaycastData.RangefinderData;
 	
 	TArray<FHitResult> OutHits;
 	FVector Endpoint;
@@ -812,30 +812,32 @@ void UVehicleLoadoutManager::HandleHoming(int32 SeatIndex, FTransform TraceTrans
 
 FTimerDelegate UVehicleLoadoutManager::MakeLockOnTimerDelegate(int32 SeatIndex, int32 WeaponIndex, bool bAcquired)
 {
-	return FTimerDelegate::CreateWeakLambda(this, [this, SeatIndex, WeaponIndex, bAcquired]()
+	return FTimerDelegate::CreateUObject(this, &UVehicleLoadoutManager::OnLockOnTimer, SeatIndex, WeaponIndex, bAcquired);		//parameters are copied so they survive timer being deleted
+}
+
+void UVehicleLoadoutManager::OnLockOnTimer(int32 SeatIndex, int32 WeaponIndex, bool bAcquired)
+{
+	FSeatWeaponSystem_Runtime* System = VehicleWeaponSystem.Find(SeatIndex);
+	if (!System || !System->BaseWeaponSystem.Weapons.IsValidIndex(WeaponIndex)) { return; }
+	
+	FWeaponState& WeaponState = System->BaseWeaponSystem.Weapons[WeaponIndex];
+	const EHomingCapability& Capability = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponFunctionality.HomingFunctionality.HomingCapability;
+	const bool& bHUD = GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].UpdateHUD;
+
+	if (bAcquired)
 	{
-		FSeatWeaponSystem_Runtime* System = VehicleWeaponSystem.Find(SeatIndex);
-		if (!System || !System->BaseWeaponSystem.Weapons.IsValidIndex(WeaponIndex)) { return; }
+		UBS2FunctionLibrary::LockOn(this, WeaponState, bHUD, Capability, GetWACForWeapon(SeatIndex, WeaponIndex));
+	}
+	else
+	{
+		UBS2FunctionLibrary::CancelLockOn(this, WeaponState, bHUD, Capability, GetWACForWeapon(SeatIndex, WeaponIndex));
+	}
 
-		FWeaponState& WeaponState = System->BaseWeaponSystem.Weapons[WeaponIndex];
-		const EHomingCapability Capability = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponFunctionality.HomingFunctionality.HomingCapability;
-		const bool bHUD = GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].UpdateHUD;
-
-		if (bAcquired)
-		{
-			UBS2FunctionLibrary::LockOn(this, WeaponState, bHUD, Capability, GetWACForWeapon(SeatIndex, WeaponIndex));
-		}
-		else
-		{
-			UBS2FunctionLibrary::CancelLockOn(this, WeaponState, bHUD, Capability, GetWACForWeapon(SeatIndex, WeaponIndex));
-		}
-
-		if (Capability == EHomingCapability::RequireLockOn)
-		{
-			int32 Seat = SeatIndex;
-			UpdateWeaponStatusUI(Seat, WeaponState.canFire);
-		}
-	});
+	if (Capability == EHomingCapability::RequireLockOn)
+	{
+		int32 Seat = SeatIndex;
+		UpdateWeaponStatusUI(Seat, WeaponState.canFire);
+	}
 }
 
 #pragma endregion
@@ -861,7 +863,7 @@ void UVehicleLoadoutManager::SetupMuzzleSockets(TWeakObjectPtr<USkeletalMeshComp
 	FVehicleWeaponState& VehicleWeaponState = SeatWeaponSystem->VehicleWeaponStates[WeaponIndex];
 	FWeaponState& Weapon = BaseWeaponSystem.Weapons[WeaponIndex];
 	
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	VehicleWeaponState.MuzzleSockets = GetMuzzleSocketsInOrder(Mesh, SeatIndex, WeaponIndex, VehicleWeaponState.VehicleWeaponInstanceData->MuzzleType);
 	
 	StaticWeaponData.WeaponFX.MuzzleFlashFX.LoadSynchronous();
@@ -896,7 +898,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleStartFire(int32 S
 	//UE_LOG(LogTemp, Warning, TEXT("[VWLC::HandleStartFire"));
 	FSeatWeaponSystem_Runtime& SeatWeaponSystem = *VehicleWeaponSystem.Find(SeatIndex);
 	FWeaponState& CurrentWeapon = SeatWeaponSystem.BaseWeaponSystem.GetCurrentWeapon();
-	const FBaseWeaponData StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, SeatWeaponSystem.BaseWeaponSystem.CurrentWeaponIndex);
+	const FBaseWeaponData StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, SeatWeaponSystem.BaseWeaponSystem.CurrentWeaponIndex);
 
 	if (!CurrentWeapon.canFire) { return nullptr;}
 
@@ -945,7 +947,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::StartFire(int32 SeatInd
 	//assumes canFire is true
 	FSeatWeaponSystem_Runtime& SeatWeaponSystem = *VehicleWeaponSystem.Find(SeatIndex);
 	FWeaponState& CurrentWeapon = SeatWeaponSystem.BaseWeaponSystem.GetCurrentWeapon();
-	const FBaseWeaponData StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, GetCWIForSeat(SeatIndex));
+	const FBaseWeaponData StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, GetCWIForSeat(SeatIndex));
 	TWeakObjectPtr<AProjectile_Base> FiredProjectile = nullptr;
 	
 	SeatWeaponSystem.BaseWeaponSystem.StartCurrentWeaponFire();
@@ -962,7 +964,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::FireVehicleWeapon(int32
 	FSeatWeaponSystem_Runtime& SeatWeaponSystem = *VehicleWeaponSystem.Find(SeatIndex);
 	int32& CWI = GetCWIForSeat(SeatIndex);
 	FVehicleWeaponState& VehicleWeaponState = SeatWeaponSystem.VehicleWeaponStates[CWI];
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, CWI);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, CWI);
 	FWeaponState& CurrentWeapon = SeatWeaponSystem.BaseWeaponSystem.Weapons[CWI];
 	TWeakObjectPtr<AProjectile_Base> FiredProjectile = nullptr;
 	switch (StaticWeaponData.WeaponFirePerformance.WeaponFireType)
@@ -1033,7 +1035,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleShootProjectileAc
 	FVehicleWeaponState& VehicleWeaponState = SeatWeaponSystem.VehicleWeaponStates[WeaponIndex];
 	FWeaponState& CurrentWeapon = SeatWeaponSystem.BaseWeaponSystem.Weapons[WeaponIndex];
 	FLockOnState& LockOnState = CurrentWeapon.LockOnState;
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	FHitResult& HitResult = SeatWeaponSystem.BaseWeaponSystem.RaycastData.RangefinderData;
 	//AActor* FiringVehicle = GetOwner();
 	TWeakObjectPtr<AProjectile_Base> FiredProjectile = nullptr;
@@ -1074,7 +1076,7 @@ TWeakObjectPtr<AProjectile_Base> UVehicleLoadoutManager::HandleShootProjectileAc
 
 void UVehicleLoadoutManager::HandleAmmoDepletion(int32 SeatIndex, int32 WeaponIndex)
 {
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	FSeatWeaponSystem_Runtime& SeatWeaponLoadout = *VehicleWeaponSystem.Find(SeatIndex);
 	FBaseWeaponSystem_Runtime& BaseWeaponLoadout = SeatWeaponLoadout.BaseWeaponSystem;
 	FWeaponState& CurrentWeapon = BaseWeaponLoadout.Weapons[WeaponIndex];
@@ -1119,7 +1121,7 @@ void UVehicleLoadoutManager::HandleAmmoDepletion(int32 SeatIndex, int32 WeaponIn
 void UVehicleLoadoutManager::HandleStartAutoload(int32 SeatIndex)
 {
 	int32& CWI = GetCWIForSeat(SeatIndex);
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, CWI);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, CWI);
 	FWeaponState& CurrentWeapon = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon();
 	
 	if (CurrentWeapon.CanWeaponReload(false, StaticWeaponData.AmmoData.MagSize))
@@ -1134,9 +1136,10 @@ void UVehicleLoadoutManager::HandleStartAutoload(int32 SeatIndex)
 
 void UVehicleLoadoutManager::StartAutoload(int32 SeatIndex, int32 WeaponIndex)
 {
-	FTimerHandle& TimerHandle_Reload = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.Weapons[WeaponIndex].TimerHandle_Reload;
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
-	FWeaponState& CurrentWeapon = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.Weapons[WeaponIndex];
+	FBaseWeaponSystem_Runtime& WeaponSystem = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem;
+	FWeaponState& CurrentWeapon = WeaponSystem.Weapons[WeaponIndex];
+	FTimerHandle& TimerHandle_Reload = CurrentWeapon.TimerHandle_Reload;
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	
 	if (GetWorld()->GetTimerManager().IsTimerActive(TimerHandle_Reload))	{ return; }
 	
@@ -1146,7 +1149,8 @@ void UVehicleLoadoutManager::StartAutoload(int32 SeatIndex, int32 WeaponIndex)
 	
 	if (CurrentWeapon.isEquipped)
 	{
-		GetWAC(SeatIndex)->SetTriggerParameter(FName("Event_Reload"));
+		WeaponSystem.WAC_Reload();
+		//GetWAC(SeatIndex)->SetTriggerParameter(FName("Event_Reload"));
 	}
 
 	GetWorld()->GetTimerManager().SetTimer(TimerHandle_Reload, [this, SeatIndex, WeaponIndex, MagSize]()
@@ -1166,7 +1170,7 @@ void UVehicleLoadoutManager::AutoloadNewMag(int32 SeatIndex, int32 WeaponIndex, 
 	FSeatWeaponSystem_Runtime& SeatWeaponSystem = *VehicleWeaponSystem.Find(SeatIndex);
 	FWeaponState& CurrentWeapon = SeatWeaponSystem.BaseWeaponSystem.Weapons[WeaponIndex];
 	FBaseWeaponSystem_Runtime& BaseWeaponSystem = SeatWeaponSystem.BaseWeaponSystem;
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	
 	BaseWeaponSystem.ReloadWeapon(WeaponIndex, MagSize);
 
@@ -1280,7 +1284,7 @@ void UVehicleLoadoutManager::EquipWeapon(int32 SeatIndex, int32 WeaponIndex)
 	//assumes weapon index in array is valid
 	FSeatWeaponSystem_Runtime& SeatWeaponSystem = *VehicleWeaponSystem.Find(SeatIndex);
 	SeatWeaponSystem.BaseWeaponSystem.CurrentWeaponIndex = WeaponIndex;
-	const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	const FBaseWeaponData& StaticWeaponData = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex);
 	FWeaponState& CurrentWeapon = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon();
 	
 	//Update weapon audio: swap the seat's WAC to this weapon's MetaSound
@@ -1333,7 +1337,7 @@ void UVehicleLoadoutManager::EquipWeapon_UpdateUI(int32 SeatIndex, int32 WeaponI
 	UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateStatusHUD_CRACount(NewWeapon.CurrentReserveAmmo);
 	UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateEquippedWeaponHUD_Vehicle
 	(
-		GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponClassification.WeaponDisplayNameAbrev,
+		GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponClassification.WeaponDisplayNameAbrev,
 		GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponInstanceData->WeaponUIInstanceData.WeaponReticle,
 		GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponInstanceData->WeaponUIInstanceData.ReticleScale,
 		VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon().canFire
@@ -1350,7 +1354,7 @@ void UVehicleLoadoutManager::EquipWeapon_UpdateUI(int32 SeatIndex, int32 WeaponI
 		TObjectPtr<UUW_HUD_Vehicle_Base> VehicleHUD = Cast<UUW_HUD_Vehicle_Base>(GetOwnerVehicle()->GetReticleSeatHUDComp(SeatIndex).Get()->GetUserWidgetObject());
 		VehicleHUD->UpdateEquippedWeaponHUD
 		(
-			GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponClassification.WeaponDisplayNameAbrev,
+			GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponClassification.WeaponDisplayNameAbrev,
 			GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponInstanceData->WeaponUIInstanceData.WeaponReticle,
 			GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponInstanceData->WeaponUIInstanceData.ReticleScale,
 			VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon().canFire
@@ -1383,7 +1387,7 @@ void UVehicleLoadoutManager::UnequipWeapon(int32& SeatIndex, int32& WeaponIndex,
 	SeatWeaponSystem.BaseWeaponSystem.Weapons[WeaponIndex].isEquipped = false;
 	if (WeaponState.LockOnState.CurrentLockStatus != ELockOnState::NotLockingOn)
 	{
-		const EHomingCapability Capability = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponFunctionality.HomingFunctionality.HomingCapability;
+		const EHomingCapability Capability = GetStaticWeaponDataInSlot(SeatIndex, WeaponIndex).WeaponFunctionality.HomingFunctionality.HomingCapability;
 		UBS2FunctionLibrary::CancelLockOn(this, WeaponState, GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].UpdateHUD, Capability, GetWAC(SeatIndex).Get());		//seat WAC still holds this weapon's sound until EquipWeapon swaps it
 		if (Capability == EHomingCapability::RequireLockOn)
 		{
@@ -1518,7 +1522,7 @@ FTransform UVehicleLoadoutManager::GetMuzzleTransform(FVehicleWeaponState& Vehic
 	return MuzzleTransform;
 }
 
-const FBaseWeaponData& UVehicleLoadoutManager::GetBaseWeaponDataInSlot(int32 SeatIndex, int32 WeaponIndex)
+const FBaseWeaponData& UVehicleLoadoutManager::GetStaticWeaponDataInSlot(int32 SeatIndex, int32 WeaponIndex)
 {
 	TArray<const FBaseWeaponData*>* WeaponArray = CurrentVehicleBaseWeaponData.Find(SeatIndex);
 	const FBaseWeaponData& WeaponData = *(*WeaponArray)[WeaponIndex];

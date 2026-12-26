@@ -77,9 +77,9 @@ class BATTLESERIES2_API UDA_CharacterDefaults : public UDataAsset
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
-	TSoftObjectPtr<UInputMappingContext> DefaultIMC = nullptr;
+	TObjectPtr<UInputMappingContext> DefaultIMC = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
-	TSoftObjectPtr<UInputMappingContext> DefaultGameplayIMC = nullptr;
+	TObjectPtr<UInputMappingContext> DefaultGameplayIMC = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
 	TSubclassOf<UUW_HUD_Status_Base> StatusHUDClass = nullptr;

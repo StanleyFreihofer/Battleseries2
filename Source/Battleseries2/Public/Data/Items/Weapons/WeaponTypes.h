@@ -333,6 +333,14 @@ struct FBaseWeaponSystem_Runtime
 		}
 	}
 	
+	void WAC_Reload()
+	{
+		if (WeaponAudioComponent.IsValid())
+		{
+			WeaponAudioComponent.Get()->SetTriggerParameter(FName("Event_Reload"));
+		}
+	}
+	
 	void SetupWAC()
 	{
 		if (WeaponAudioComponent.IsValid())

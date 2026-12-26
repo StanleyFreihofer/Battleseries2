@@ -74,6 +74,8 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void ClearFirer();
 	UFUNCTION(BlueprintCallable)
+	void ShutdownMunition();
+	UFUNCTION(BlueprintCallable)
 	void UpdateFlightPlan(int32 FlightStageIndex);
 	UFUNCTION(BlueprintCallable)
 	void HandleFlightStageTransition(const FMunitionFlightStage& FlightStage);

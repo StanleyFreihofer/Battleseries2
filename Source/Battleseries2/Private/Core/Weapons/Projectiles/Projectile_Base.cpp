@@ -158,6 +158,22 @@ void AProjectile_Base::ClearFirer()
 	SetInstigator(nullptr);
 }
 
+void AProjectile_Base::ShutdownMunition()
+{
+	GetWorldTimerManager().ClearTimer(StageTimerHandle);
+	GetWorldTimerManager().ClearTimer(ManualGuidanceTimerHandle);
+	ProjectileMovementComponent->HomingTargetComponent = nullptr;
+	ProjectileMovementComponent->bIsHomingProjectile = false;
+	SetPreflightContext(nullptr, NAME_None);
+	MunitionState.FlightStageIndex = 0;
+	StuckHit = FHitResult();
+	SetActorHiddenInGame(true);
+	SetActorTickEnabled(false);
+	ProjectileMovementComponent->SetComponentTickEnabled(false);
+	ClearFirer();
+	SetMunitionCollision(false);
+}
+
 void AProjectile_Base::UpdateFlightPlan(int32 FlightStageIndex)
 {
 	const FMunitionFlightStage& FlightStage = MunitionData->ActorMunitionData.MunitionFlightPlan[FlightStageIndex];

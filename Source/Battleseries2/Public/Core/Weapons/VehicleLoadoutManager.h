@@ -190,6 +190,7 @@ public:
 	void HandleHoming(int32 SeatIndex, FTransform TraceTransform, TArray<AActor*> ActorsToIgnore);
 	
 	FTimerDelegate MakeLockOnTimerDelegate(int32 SeatIndex, int32 WeaponIndex, bool bAcquired);
+	void OnLockOnTimer(int32 SeatIndex, int32 WeaponIndex, bool bAcquired);
 
 	UFUNCTION(BlueprintCallable)
 	FName BuildMuzzleName(int32 SeatIndex, int32 WeaponIndex, EMuzzleType MuzzleType, int32 MuzzleIndex);
@@ -247,7 +248,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	FTransform GetMuzzleTransform(FVehicleWeaponState& VehicleWeaponState, FSeatWeaponSystem_Runtime& SeatWeaponSystem, int32 MuzzleIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
-	const FBaseWeaponData& GetBaseWeaponDataInSlot(int32 SeatIndex, int32 WeaponIndex);
+	const FBaseWeaponData& GetStaticWeaponDataInSlot(int32 SeatIndex, int32 WeaponIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	float GetTurretWorldYaw(int32 TurretIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)

@@ -108,8 +108,8 @@ void ACharacter_Base::Init_PlayerCharacter()
 
 	if (!PC) { return; }
 
-	UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultIMC.LoadSynchronous();
-	UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultGameplayIMC.LoadSynchronous();
+	//UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultIMC;
+	//UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultGameplayIMC.LoadSynchronous();
 	//IMC
 	ManageIMC(nullptr, UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultIMC.Get(), 0);
 	ManageIMC(nullptr, UBS2FunctionLibrary::GetDataSubsystem(this)->GetCharacterDefaults()->DefaultGameplayIMC.Get(), 1);
