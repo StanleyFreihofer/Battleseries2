@@ -63,6 +63,8 @@ struct FWeaponState
 	UPROPERTY(VisibleAnywhere)
 	TArray<TWeakObjectPtr<AProjectile_Base>> InFlightProjectiles;
 	
+	//current mounted munitions? (RPG?)
+	
 	UPROPERTY(VisibleAnywhere)
 	TArray<TWeakObjectPtr<UNiagaraComponent>> MuzzleFlashVFXPool;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)			//more than 1 muzzle (think of M142, any multi-barrel weapon)

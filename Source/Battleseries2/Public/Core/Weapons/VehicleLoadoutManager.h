@@ -45,7 +45,7 @@ struct FVehicleWeaponState						//all specifically vehicle weapon state
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TObjectPtr<UCameraComponent> WeaponTurretCamera = nullptr;
 
-	UPROPERTY(BlueprintReadWrite, EditAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TArray<FDecorative_Runtime> VehicleWeaponDecoratives;
 	
 	const FVehicleWeaponInstanceData* VehicleWeaponInstanceData = nullptr;				//cached for quick access, contains data that defines weapon context on vehicle
