@@ -465,7 +465,8 @@ void UBS2FunctionLibrary::PromoteLockOnStatus(UObject* WorldContextObject, FWeap
 			StartLockingOn(WorldContextObject, OnLockAcquired, HomingData.AcquireTime, LockOnHit.GetActor(), WeaponState.LockOnState, UpdateHUD, HomingData.IndicatorReticle);
 			if (WAC)
 			{
-				HandleStartWAC(WAC, WeaponState);					//<--would need weapon system state struct to use new struct functions
+				//HandleStartWAC(WAC, WeaponState);					//<--would need weapon system state struct to use new struct functions
+				WAC->Activate();
 				WAC->SetTriggerParameter(FName("Event_LockingOn"));
 			}
 			break;

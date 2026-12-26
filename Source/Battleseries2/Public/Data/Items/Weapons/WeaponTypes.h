@@ -374,7 +374,7 @@ struct FBaseWeaponSystem_Runtime
 		Weapons[WeaponIndex].ReloadWeapon(MagSize);
 		if (WeaponIndex == CurrentWeaponIndex && WeaponAudioComponent.IsValid())
 		{
-			WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), Weapons[WeaponIndex].CurrentAmmoinMag);
+			//WeaponAudioComponent.Get()->SetIntParameter(FName("State_AvailableShots"), Weapons[WeaponIndex].CurrentAmmoinMag);
 		}
 	}
 	
