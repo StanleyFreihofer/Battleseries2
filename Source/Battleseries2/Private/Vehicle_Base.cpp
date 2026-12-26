@@ -1477,7 +1477,7 @@ void AVehicle_Base::ToggleRemoteViewMode(int32 SeatIndex)
 void AVehicle_Base::StartEngine()
 {
 	//start engine audio
-	UGameplayStatics::SpawnSoundAttached(Cast<USoundBase>(VehicleData->GenericVehicleAudio.EngineStartupAudio), GetRootComponent());		//move to metasound?
+	//UGameplayStatics::SpawnSoundAttached(Cast<USoundBase>(VehicleData->GenericVehicleAudio.EngineStartupAudio), GetRootComponent());		//move to metasound?
 	
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->Activate();
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Start"));
@@ -1490,7 +1490,7 @@ void AVehicle_Base::StopEngine()
 	//add thing somewhere that allows for engine to stay on when exit seat?
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Stop"));
 	GetWorldTimerManager().ClearTimer(EngineUpdateTimer);
-	UGameplayStatics::SpawnSoundAttached(VehicleData->GenericVehicleAudio.EngineShutdownAudio, GetRootComponent());		//move to metasound?
+	//UGameplayStatics::SpawnSoundAttached(VehicleData->GenericVehicleAudio.EngineShutdownAudio, GetRootComponent());		//move to metasound?
 	RefreshOccupantAudio();
 }
 
