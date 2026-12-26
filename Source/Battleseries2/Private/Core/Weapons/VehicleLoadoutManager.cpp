@@ -1323,8 +1323,9 @@ void UVehicleLoadoutManager::EquipWeapon(int32 SeatIndex, int32 WeaponIndex)
 void UVehicleLoadoutManager::EquipWeapon_UpdateUI(int32 SeatIndex, int32 WeaponIndex)
 {
 	FSeatWeaponSystem_Runtime& SWS = *VehicleWeaponSystem.Find(SeatIndex);
+	FVehicleOpticState& SOS = *VehicleOpticSystem.Find(SeatIndex);
 	FWeaponState& NewWeapon = SWS.BaseWeaponSystem.Weapons[WeaponIndex];
-	//const FBaseWeaponData& StaticWeaponData = GetBaseWeaponDataInSlot(SeatIndex, WeaponIndex);
+	
 	//HUD/HMD
 	if (!GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].UpdateHUD)		{ return; }
 	//HMD
@@ -1337,6 +1338,11 @@ void UVehicleLoadoutManager::EquipWeapon_UpdateUI(int32 SeatIndex, int32 WeaponI
 		GetEquippedWeaponInSeat(SeatIndex).VehicleWeaponInstanceData->WeaponUIInstanceData.ReticleScale,
 		VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon().canFire
 	);
+	
+	const FOpticData* CurrentOpticData = UBS2FunctionLibrary::GetDataSubsystem(this)->GetOpticDataRow(SOS.GetCurrentOptic());
+	const float& ReticleScale = GetVWID(SeatIndex, GetCWIForSeat(SeatIndex), GetEquippedWeaponIDInSeat(SeatIndex))->WeaponUIInstanceData.ReticleScale;
+	
+	HandleUpdateZoomOpticHUD(CurrentOpticData->ZoomMagnification, ReticleScale, CurrentOpticData->ZoomMagnification != 1.f);
 
 	//HUD (HUD Component)
 	if (GetOwnerVehicle()->GetReticleSeatHUDComp(SeatIndex))
@@ -1463,18 +1469,7 @@ void UVehicleLoadoutManager::ToggleOptic(int32 SeatIndex)
 	}
 	if (UpdateHUD)
 	{
-		if (!EqualMagnification)
-		{
-			//zoom optic
-			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateOpticMagnificationHUD_Vehicle(CurrentOpticData->ZoomMagnification);
-			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateWeaponReticleSize_Vehicle(CurrentOpticData->ZoomMagnification * ReticleScale * 0.75f);
-		}
-		else
-		{
-			//unzoom optic
-			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateOpticMagnificationHUD_Vehicle(CurrentOpticData->ZoomMagnification);
-			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateWeaponReticleSize_Vehicle(ReticleScale);
-		}
+		HandleUpdateZoomOpticHUD(CurrentOpticData->ZoomMagnification, ReticleScale, !EqualMagnification);
 		if (NewOpticHasPP)
 		{
 			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateVehicleHUD_Color(CurrentOpticData->InverseUIColor);
@@ -1485,6 +1480,22 @@ void UVehicleLoadoutManager::ToggleOptic(int32 SeatIndex)
 		}
 		
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateOpticNameHUD_Vehicle(CurrentOpticData->OpticDisplayNameAbrev);
+	}
+}
+
+void UVehicleLoadoutManager::HandleUpdateZoomOpticHUD(float ZoomMagnification, float ReticleScale, bool ZoomIn)
+{
+	if (ZoomIn)
+	{
+		//zoom optic
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateOpticMagnificationHUD_Vehicle(ZoomMagnification);
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateWeaponReticleSize_Vehicle(ZoomMagnification * ReticleScale * 0.75f);
+	}
+	else
+	{
+		//unzoom optic
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateOpticMagnificationHUD_Vehicle(ZoomMagnification);
+		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateWeaponReticleSize_Vehicle(ReticleScale);
 	}
 }
 

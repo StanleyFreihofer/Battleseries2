@@ -194,19 +194,12 @@ void AVehicle_Base::Init_Chaos_VehicleInput(const FVehicleInput& VehicleInput)
 
 void AVehicle_Base::Init_VehicleAudio()
 {
-	VehicleCurrentState.GenericVehicleState.EngineAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), VehicleData->GenericVehicleAudio.EngineMetaSoundPreset);
+	VehicleCurrentState.GenericVehicleState.EngineAudioComponent = UBS2FunctionLibrary::CreateAudioComp(this, GetOwner(), GetOwner()->GetRootComponent(), VehicleData->EngineMetaSoundPreset);
 }
 
 void AVehicle_Base::Init_Helicopter()
 {
 	VehicleCurrentState.AircraftState.HelicopterState.RotorRPMs.Add(0.0f);
-
-	/**
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent = NewObject<UAudioComponent>(this, UAudioComponent::StaticClass());
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->SetupAttachment(GetRootComponent());
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->RegisterComponent();
-	VehicleCurrentState.GenericVehicleState.InteriorAudioComponent->SetActive(true);
-	**/
 }
 
 void AVehicle_Base::Init_Jet_Chaos()
@@ -1477,8 +1470,6 @@ void AVehicle_Base::ToggleRemoteViewMode(int32 SeatIndex)
 void AVehicle_Base::StartEngine()
 {
 	//start engine audio
-	//UGameplayStatics::SpawnSoundAttached(Cast<USoundBase>(VehicleData->GenericVehicleAudio.EngineStartupAudio), GetRootComponent());		//move to metasound?
-	
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->Activate();
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Start"));
 	RefreshOccupantAudio();

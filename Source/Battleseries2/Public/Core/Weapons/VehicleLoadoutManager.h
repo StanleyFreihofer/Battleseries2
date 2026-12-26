@@ -89,6 +89,11 @@ struct FVehicleOpticState
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 CurrentOpticIndex = 0;
+	
+	FName GetCurrentOptic()
+	{
+		return CurrentAvailableOptics[CurrentOpticIndex];
+	}
 };
 
 UCLASS(Blueprintable, BlueprintType)
@@ -233,6 +238,8 @@ public:
 	void Init_Optic(int32 SeatIndex);
 	UFUNCTION(BlueprintCallable)
 	void ToggleOptic(int32 SeatIndex);
+	UFUNCTION(BlueprintCallable)
+	void HandleUpdateZoomOpticHUD(float ZoomMagnification, float ReticleScale, bool ZoomIn);
 #pragma endregion 
 	
 #pragma region Getters

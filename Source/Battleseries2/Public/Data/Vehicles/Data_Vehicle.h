@@ -13,24 +13,6 @@
 #include "Data_Vehicle.generated.h"
 
 USTRUCT(BlueprintType)
-struct FGenericVehicleAudio
-{
-	GENERATED_BODY()
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	TSoftObjectPtr<UMetaSoundSource> EngineMetaSoundPreset = nullptr;     
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")			//put under engine metasound?
-	TObjectPtr<USoundCue> EngineStartupAudio = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")			//put under engine metasound?
-	TObjectPtr<USoundCue> EngineShutdownAudio = nullptr;
-
-	//interior audio?
-	//wheel audio?
-};
-
-USTRUCT(BlueprintType)
 struct FTurretData_PitchAndRotation
 {
 	GENERATED_BODY()
@@ -675,7 +657,7 @@ struct FVehicleData : public FTableRowBase
 	TSoftClassPtr<UAnimInstance> Anim_Class = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	FGenericVehicleAudio GenericVehicleAudio = FGenericVehicleAudio();
+	TSoftObjectPtr<UMetaSoundSource> EngineMetaSoundPreset = nullptr;     
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TArray<FSeatData> Seats;
