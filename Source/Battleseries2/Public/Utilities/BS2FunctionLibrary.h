@@ -228,6 +228,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	static float UpdateRotorOffset(float DeltaTime, float RotorRPM, float CurrentOffset);
+	UFUNCTION(BlueprintCallable)
+	static float UpdateTrackSpeedOffset(float DeltaTime, float CurrentSpeed, float Direction, float& TrackSpeedOffset);
+	UFUNCTION(BlueprintCallable)
+	static void UpdateTracksMaterial(float TrackSpeedOffset, UMaterialInstanceDynamic*& TrackMID, UPrimitiveComponent* Mesh, FName MIDParameterName, int32 ElementIndex);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	static float UpdateIKAlphaInVehicle(float DeltaTime, float CurrentIKAlpha, TArray<FName> HandSockets, USkeletalMeshComponent* VehicleMesh);
 	UFUNCTION(BlueprintCallable, BlueprintPure)

@@ -764,6 +764,28 @@ float UBS2FunctionLibrary::UpdateRotorOffset(float DeltaTime, float RotorRPM, fl
 	return FMath::Modulo(A, 360);
 }
 
+float UBS2FunctionLibrary::UpdateTrackSpeedOffset(float DeltaTime, float CurrentSpeed, float Direction, float& TrackSpeedOffset)
+{
+	float NewOffset = DeltaTime * CurrentSpeed * Direction;
+	NewOffset = NewOffset + TrackSpeedOffset;
+	NewOffset = FMath::Modulo(NewOffset, 360);	
+	TrackSpeedOffset = NewOffset;
+	return NewOffset;
+}
+
+void UBS2FunctionLibrary::UpdateTracksMaterial(float TrackSpeedOffset, UMaterialInstanceDynamic*& TrackMID, UPrimitiveComponent* Mesh, FName MIDParameterName, int32 ElementIndex)
+{
+	if (TrackMID)
+	{
+		TrackMID->SetScalarParameterValue(MIDParameterName, TrackSpeedOffset);
+	}
+	else
+	{
+		TrackMID = Mesh->CreateDynamicMaterialInstance(ElementIndex, Mesh->GetMaterial(ElementIndex));	
+	}
+	Mesh->SetMaterial(ElementIndex, TrackMID);
+}
+
 float UBS2FunctionLibrary::UpdateIKAlphaInVehicle(float DeltaTime, float CurrentIKAlpha, TArray<FName> HandSockets, USkeletalMeshComponent* VehicleMesh)
 {
 	TArray<FName> Sockets;

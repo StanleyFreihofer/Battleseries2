@@ -1481,7 +1481,6 @@ void AVehicle_Base::StopEngine()
 	//add thing somewhere that allows for engine to stay on when exit seat?
 	VehicleCurrentState.GenericVehicleState.EngineAudioComponent.Get()->SetTriggerParameter(FName("Event_Stop"));
 	GetWorldTimerManager().ClearTimer(EngineUpdateTimer);
-	//UGameplayStatics::SpawnSoundAttached(VehicleData->GenericVehicleAudio.EngineShutdownAudio, GetRootComponent());		//move to metasound?
 	RefreshOccupantAudio();
 }
 

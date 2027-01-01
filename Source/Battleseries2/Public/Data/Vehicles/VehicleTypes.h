@@ -161,13 +161,13 @@ struct FVehicleCurrentState
 	GENERATED_BODY()
 	//health?
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	TArray<FSeatState> SeatStates;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FGenericVehicleState GenericVehicleState = FGenericVehicleState();
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FGroundVehicleState GroundVehicleState = FGroundVehicleState();
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
 	FAircraftState AircraftState = FAircraftState();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "__Runtime")
