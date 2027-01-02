@@ -610,10 +610,16 @@ void UVehicleLoadoutManager::UpdateTurretMesh(int32 SeatIndex, float TurretRotat
 void UVehicleLoadoutManager::UpdateTurretCam(int32 SeatIndex, float TurretRotation, float TurretPitch)
 {
 	int32& CWI = GetCWIForSeat(SeatIndex);
-	//FVehicleWeaponState& CurrentVehicleWeapon = GetEquippedWeaponInSeat(SeatIndex);
 	FWeaponState& CurrentWeapon = VehicleWeaponSystem.Find(SeatIndex)->BaseWeaponSystem.GetCurrentWeapon();
 	const FVehicleWeaponInstanceData* VWID = GetVWID(SeatIndex, CWI, CurrentWeapon.WeaponID);
-	//FSeatWeaponSystem_Runtime& SWS = *VehicleWeaponSystem.Find(SeatIndex);
+	
+	if (GetOwnerVehicle()->GetVehicleData().Seats[SeatIndex].bPitchDefaultCamera)
+	{
+		if (UCameraComponent* Cam = GetOwnerVehicle()->GetVehicleState().SeatStates[SeatIndex].DefaultCamera)
+		{
+			Cam->SetRelativeRotation(FRotator(TurretPitch, 0.f, 0.f));
+		}
+	}
 
 	//only works for a special weapon cam thats not on an attacment and is mounted to the vehicle mesh
 	if (!VWID->bHasSeparateMesh && VWID->bHasSpecialCam && VWID->WeaponCamBehavior.MountMethod == EVehicleWeaponCamMountMethod::VehicleMesh)

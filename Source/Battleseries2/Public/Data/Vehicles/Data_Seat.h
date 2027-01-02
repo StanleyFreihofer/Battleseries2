@@ -272,6 +272,9 @@ struct FSeatData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	E_ViewMethod ViewMethod = E_ViewMethod::Windowed;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "for SC_Sockets not on a bone that pitches", EditCondition = "ViewMethod == E_ViewMethod::Remote", EditConditionHides = true))
+	bool bPitchDefaultCamera = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FCharacterSeatContext DefaultCharacterContext = FCharacterSeatContext();
