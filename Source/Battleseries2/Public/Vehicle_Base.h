@@ -277,6 +277,8 @@ public:
 	void UpdateThrottle_GV_Stop();
 	UFUNCTION(BlueprintCallable)
 	void Input_UpdateSteering_GV(float SteeringValue, int32 SeatIndex);
+	UFUNCTION(BlueprintCallable)
+	void UpdateTreads();
 #pragma endregion
 
 #pragma region HeliFlight

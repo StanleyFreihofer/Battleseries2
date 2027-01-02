@@ -934,6 +934,7 @@ void AVehicle_Base::UpdateEngine_GV(bool StartEngine, int32 SeatIndex)
 	EngineUpdateDelegate.BindWeakLambda(this, [this, SeatIndex]()
 	{
 		this->UpdateEngineAudio();
+		UpdateTreads();
 		if (VehicleCurrentState.SeatStates[SeatIndex].UpdateHUD)
 		{
 			UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateSpeedHUD_Vehicle(GetVelocity().Size());	
@@ -1078,6 +1079,21 @@ void AVehicle_Base::Input_UpdateSteering_GV(float SteeringValue, int32 SeatIndex
 	if (UCameraComponent* ActiveCam = GetRemoteActiveCam(SeatIndex); ActiveCam && VehicleCurrentState.SeatStates[SeatIndex].UpdateHUD)
 	{
 		UBS2FunctionLibrary::GetHUDSubsystem(this)->UpdateCompassHUD_Vehicle(ActiveCam->GetComponentRotation().Yaw);
+	}
+}
+
+void AVehicle_Base::UpdateTreads()
+{
+	//tank treads
+	if (VehicleData->GroundVehicle_Data.TrackElementIndexes.IsEmpty())	{return;	}
+	float TreadDirection = -FMath::Sign(FVector::DotProduct(GetVelocity(), GetActorForwardVector()));
+	float CurrentTreadSpeed = GetCurrentSpeed_Chaos() * VehicleData->GroundVehicle_Data.TreadSpeedMultiplier;
+	float& TreadSpeedOffset = VehicleCurrentState.GroundVehicleState.CurrentTreadOffset;
+	UBS2FunctionLibrary::UpdateTrackSpeedOffset(GetWorld()->GetDeltaSeconds(), CurrentTreadSpeed, TreadDirection, TreadSpeedOffset);
+	for (int32 TrackElementIdx : VehicleData->GroundVehicle_Data.TrackElementIndexes)
+	{
+		UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(VehicleMeshComponent->GetMaterial(TrackElementIdx));
+		UBS2FunctionLibrary::UpdateTracksMaterial(TreadSpeedOffset, MID, VehicleMeshComponent, FName("OffsetV"), TrackElementIdx);
 	}
 }
 

@@ -232,6 +232,8 @@ public:
 	static float UpdateTrackSpeedOffset(float DeltaTime, float CurrentSpeed, float Direction, float& TrackSpeedOffset);
 	UFUNCTION(BlueprintCallable)
 	static void UpdateTracksMaterial(float TrackSpeedOffset, UMaterialInstanceDynamic*& TrackMID, UPrimitiveComponent* Mesh, FName MIDParameterName, int32 ElementIndex);
+	UFUNCTION(BlueprintCallable)
+	static float UpdateGunOffset(float CurrentOffset, float TargetOffset, float InterpSpeed, float DeltaTime, bool& bReachedTarget);
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	static float UpdateIKAlphaInVehicle(float DeltaTime, float CurrentIKAlpha, TArray<FName> HandSockets, USkeletalMeshComponent* VehicleMesh);
 	UFUNCTION(BlueprintCallable, BlueprintPure)

@@ -368,6 +368,12 @@ struct FGroundVehicleData
 	//other
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	bool bCanAmphibiousTravel = false;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ToolTip = "element indexes for tank tracks for vehicle mesh material, if > 0, it's assumed this vehicle has treads/tracks"))
+	TArray<int32> TrackElementIndexes;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float TreadSpeedMultiplier = 1.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
 	USoundCue* HornAudio = nullptr;

@@ -54,6 +54,9 @@ struct FGroundVehicleState
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float CurrentSpeed = 0.0f;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
+	float CurrentTreadOffset = 0.f;
 	//current steering angle
 };
 

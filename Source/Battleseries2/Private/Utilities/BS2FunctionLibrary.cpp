@@ -786,6 +786,13 @@ void UBS2FunctionLibrary::UpdateTracksMaterial(float TrackSpeedOffset, UMaterial
 	Mesh->SetMaterial(ElementIndex, TrackMID);
 }
 
+float UBS2FunctionLibrary::UpdateGunOffset(float CurrentOffset, float TargetOffset, float InterpSpeed, float DeltaTime, bool& bReachedTarget)
+{
+	const float NewOffset = FMath::FInterpTo(CurrentOffset, TargetOffset, DeltaTime, InterpSpeed);
+	bReachedTarget = FMath::IsNearlyEqual(NewOffset, TargetOffset, 0.5f);
+	return bReachedTarget ? TargetOffset : NewOffset;
+}
+
 float UBS2FunctionLibrary::UpdateIKAlphaInVehicle(float DeltaTime, float CurrentIKAlpha, TArray<FName> HandSockets, USkeletalMeshComponent* VehicleMesh)
 {
 	TArray<FName> Sockets;
